@@ -102,6 +102,8 @@ h4{font:700 1rem LatoJeu,sans-serif;margin:16px 0 6px}.branche li small{display:
 .propositions li{margin:0}.propositions [role=option]{display:flex;align-items:center;gap:10px;padding:2px 10px;cursor:pointer}.propositions img{image-rendering:pixelated;flex:none}
 .propositions [role=option]:hover,.propositions [aria-selected=true]{background:var(--creux)}.propositions strong,.propositions small{display:block;line-height:1.25}
 .propositions .race{position:sticky;top:0;background:var(--vert);color:var(--sur-vert);font-weight:700;padding:4px 12px;z-index:1}
+.choix-race::after,.retour::before{content:"";flex:none;width:8px;height:8px;border:solid var(--doux);border-width:2px 2px 0 0;transform:rotate(45deg);margin:0 6px 0 auto}
+.propositions .retour{position:sticky;top:0;z-index:1;min-height:48px;background:var(--vert);color:var(--sur-vert)}.retour::before{border-color:currentColor;transform:rotate(-135deg);margin:0 4px 0 6px}.propositions .retour[aria-selected=true]{text-decoration:underline}.propositions .retour small{color:inherit}
 /* Détail des coups */
 .hex.mini{--t:34px}.hex.mini img{width:34px;height:34px}.qui{display:flex;align-items:center;gap:8px}#detail h3{margin-top:26px}#detail .duel{margin-top:8px}#detail h4{margin-top:0}
 .coup td small,.coup th small{display:block}.coup th,.coup td{padding-right:30px}.coup thead th{color:var(--encre)}

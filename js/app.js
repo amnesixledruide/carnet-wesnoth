@@ -30,36 +30,46 @@ const nomsCampagnes=l=>l.map(k=>W.campagnes[k].nom).join(', ');
 const champCampagne=()=>`<div class="ligne"><label>Campagne jouée<select data-campagne><option value="">Toutes, règles standard</option>${Object.entries(W.campagnes).map(([k,c])=>`<option value="${k}" ${k===etat.campagne?'selected':''}>${c.nom}</option>`).join('')}</select></label>${etat.campagne?`<label>Scénario<select data-scenario>${['',...W.campagnes[etat.campagne].scenarios].map((s,n)=>s?`<option value="${s.id}" ${s.id===etat.scenario?'selected':''}>${n}. ${s.nom}</option>`:'<option value="">Toute la campagne</option>').join('')}</select></label>`:''}</div>`;
 const sansFiche=id=>((W.campagnes[etat.campagne]||{regles:{}}).regles[id]||{}).sansFiche||[];
 const rappelCampagne=id=>sansFiche(id).map(n=>`<p class="note">Dans cette campagne, ${U[id].nom} devient <strong>${(K.connue(n)||{nom:n}).nom}</strong>, une unité qui n’existe que là. Ses chiffres ne sont pas dans ce carnet : regarde-les en jeu.</p>`).join('')+K.facultatives(id).map(f=>`<div class="note"><p>${hex(f.id,'petit')} <strong>${U[id].nom} peut aussi devenir <a href="#/unites/${lien(f.id)}">${U[f.id].nom}</a></strong> dans : ${nomsCampagnes(f.campagnes)}.</p><p>${f.campagnes.map(k=>`<button type="button" data-activer="${k}">Je joue : ${W.campagnes[k].nom}</button>`).join(' ')}</p></div>`).join('');
-/* Champ de recherche d'unité avec images : liste par race, niveaux croissants ; on peut taper un nom ou une race. */
+/* Champ de recherche d'unité avec images : d'abord les races, puis les unités de la race par niveau ; taper un nom cherche partout. */
 const image=(id,camp)=>`images/${camp}/${encodeURIComponent(U[id].img)}`;
 const champ=(nom,label,val='',camp='rouge')=>`<div class="champ"><label>${label}<input name="${nom}" data-unite="${camp}" role="combobox" aria-expanded="false" aria-autocomplete="list" aria-controls="choix-${nom}" value="${val?etiquette(val):''}" ${val?`style="background-image:url('${image(val,camp)}')"`:''} placeholder="Nom ou race" autocomplete="off" size="28"></label><ul class="propositions" id="choix-${nom}" role="listbox" aria-label="${label}" hidden></ul></div>`;
 const simple=t=>t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const ORDRE=Object.keys(U).sort((a,b)=>W.races[U[a].race].nom.localeCompare(W.races[U[b].race].nom,'fr')||U[a].niveau-U[b].niveau||U[a].nom.localeCompare(U[b].nom,'fr'));
 const cherche=new Map(ORDRE.map(i=>[i,simple(`${U[i].nom} ${U[i].en} ${W.races[U[i].race].nom}`)]));
+const RACES=[...new Set(ORDRE.map(i=>U[i].race))].map(k=>{const l=ORDRE.filter(i=>U[i].race===k);return {cle:k,nom:maj(W.races[k].nom),n:l.length,modele:l.find(i=>U[i].niveau===1)||l[0]};});
 const liste=e=>e.closest('.champ').querySelector('.propositions');
 function fermer(e){const l=liste(e);l.hidden=true;l.innerHTML='';e.setAttribute('aria-expanded','false');e.removeAttribute('aria-activedescendant');}
-function activer(e,li,voir=true){const l=liste(e);$$('[aria-selected=true]',l).forEach(x=>x.setAttribute('aria-selected','false'));if(!li)return;li.setAttribute('aria-selected','true');e.setAttribute('aria-activedescendant',li.id);if(voir){const h=li.offsetTop;if(h<l.scrollTop+34)l.scrollTop=h-34;else if(h+li.offsetHeight>l.scrollTop+l.clientHeight)l.scrollTop=h+li.offsetHeight-l.clientHeight;}}
-function proposer(e,tout){
+function activer(e,li,voir=true){const l=liste(e);$$('[aria-selected=true]',l).forEach(x=>x.setAttribute('aria-selected','false'));if(!li)return;li.setAttribute('aria-selected','true');e.setAttribute('aria-activedescendant',li.id);if(voir){const h=li.offsetTop,s=($('.race,.retour',l)||{offsetHeight:0}).offsetHeight;if(h<l.scrollTop+s)l.scrollTop=h-s;else if(h+li.offsetHeight>l.scrollTop+l.clientHeight)l.scrollTop=h+li.offsetHeight-l.clientHeight;}}
+function proposer(e,tout,choix){
   const l=liste(e),q=tout?[]:simple(e.value).split(/\s+/).filter(Boolean),deja=trouver(e.value),camp=e.dataset.unite;let race='',n=0;
-  const vus=ORDRE.filter(i=>q.every(m=>cherche.get(i).includes(m)));
-  const court=q.length||!e.closest('#duel')?[]:e.name==='a'?etat.armee.map((m,k)=>[m.id,k]):adversaires().sort((a,b)=>U[a].niveau-U[b].niveau||U[a].nom.localeCompare(U[b].nom,'fr')).map(i=>[i]);
+  const vus=ORDRE.filter(i=>choix?U[i].race===choix:q.every(m=>cherche.get(i).includes(m)));
+  const court=q.length||choix||!e.closest('#duel')?[]:e.name==='a'?etat.armee.map((m,k)=>[m.id,k]):adversaires().sort((a,b)=>U[a].niveau-U[b].niveau||U[a].nom.localeCompare(U[b].nom,'fr')).map(i=>[i]);
   const tete=court.length?`<li class="race" role="presentation">${e.name==='a'?'Ton armée':'Adversaires du scénario'}</li>`+court.map(([i,k])=>{const m=etat.armee[k];return `<li role="option" id="${l.id}-${n++}" data-id="${i}" ${m?`data-membre="${k}"`:''} aria-selected="false"><img src="${image(i,camp)}" alt="" loading="lazy" width="48" height="48"><span><strong>${U[i].nom}</strong><small>${m?`${m.pv?m.pv+' PV':'pleine santé'}, ${m.xp||0} XP`:`niveau ${U[i].niveau}`}</small></span></li>`;}).join(''):'';
-  l.innerHTML=tete+vus.map(i=>{const u=U[i],t=u.race!==race?`<li class="race" role="presentation">${maj(W.races[u.race].nom)}</li>`:'';race=u.race;
+  const parRace=()=>(tete?'<li class="race" role="presentation">Toutes les races</li>':'')+RACES.map(r=>`<li role="option" class="choix-race" id="${l.id}-${n++}" data-race="${r.cle}" aria-selected="false"><img src="${image(r.modele,camp)}" alt="" width="48" height="48"><span><strong>${r.nom}</strong><small>${r.n} unité${r.n>1?'s':''}</small></span></li>`).join('');
+  const retour=choix?`<li role="option" class="retour" id="${l.id}-${n++}" data-retour aria-selected="false"><span><strong>${maj(W.races[choix].nom)}</strong><small>Revenir aux races</small></span></li>`:'';
+  l.innerHTML=!q.length&&!choix?tete+parRace():retour+vus.map(i=>{const u=U[i],t=!choix&&u.race!==race?`<li class="race" role="presentation">${maj(W.races[u.race].nom)}</li>`:'';race=u.race;
     return `${t}<li role="option" id="${l.id}-${n++}" data-id="${i}" aria-selected="false"><img src="${image(i,camp)}" alt="" loading="lazy" width="48" height="48"><span><strong>${u.nom}</strong><small>niveau ${u.niveau}${u.en===u.nom?'':', '+u.en}</small></span></li>`;}).join('')||'<li class="race" role="presentation">Aucune unité ne correspond</li>';
   l.hidden=false;e.setAttribute('aria-expanded','true');
-  activer(e,$(`[data-id="${deja}"]`,l)||(q.length?$('[role=option]',l):null));
+  l.scrollTop=0;l.dataset.race=choix||'';
+  activer(e,$(`[data-id="${deja}"]`,l)||(deja&&!q.length&&!choix?$(`[data-race="${U[deja].race}"]`,l):null)||(q.length?$('[role=option]',l):choix?$('[data-id]',l):null));
 }
 function prendre(e,id,membre){e.dataset.membre=membre===undefined?'':membre;e.value=etiquette(id);e.style.backgroundImage=`url('${image(id,e.dataset.unite)}')`;e.setCustomValidity('');fermer(e);e.dispatchEvent(new Event('change',{bubbles:true}));}
+/* Une ligne de la liste : une race à ouvrir, le retour aux races, ou une unité à prendre. */
+function suivre(e,li){
+  if(li.dataset.race)proposer(e,true,li.dataset.race);
+  else if('retour' in li.dataset){const k=liste(e).dataset.race;proposer(e,true);activer(e,$(`[data-race="${k}"]`,liste(e)));}
+  else prendre(e,li.dataset.id,li.dataset.membre);
+}
 const estChamp=e=>e.target.matches&&e.target.matches('input[data-unite]');
 page.addEventListener('click',e=>{if(estChamp(e)&&liste(e.target).hidden){e.target.select();proposer(e.target,true);}});
 page.addEventListener('input',e=>{if(!estChamp(e))return;const i=trouver(e.target.value);e.target.style.backgroundImage=i?`url('${image(i,e.target.dataset.unite)}')`:'';proposer(e.target,!e.target.value);});
 page.addEventListener('focusout',e=>{if(estChamp(e))fermer(e.target);});
 page.addEventListener('mousedown',e=>{if(e.target.closest('.propositions'))e.preventDefault();});
-page.addEventListener('click',e=>{const li=e.target.closest('.propositions [data-id]');if(li)prendre($('input',li.closest('.champ')),li.dataset.id,li.dataset.membre);});
+page.addEventListener('click',e=>{const li=e.target.closest('.champ:not(.terrain) .propositions [role=option]');if(li)suivre($('input',li.closest('.champ')),li);});
 page.addEventListener('keydown',e=>{if(!estChamp(e))return;const l=liste(e.target),o=$$('[role=option]',l),k=o.findIndex(x=>x.getAttribute('aria-selected')==='true');
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(l.hidden)proposer(e.target,true);else if(o.length)activer(e.target,o[k<0?(e.key==='ArrowDown'?0:o.length-1):(k+(e.key==='ArrowDown'?1:-1)+o.length)%o.length]);}
-  else if(e.key==='Enter'&&!l.hidden&&k>=0){e.preventDefault();prendre(e.target,o[k].dataset.id,o[k].dataset.membre);}
-  else if(e.key==='Escape'&&!l.hidden){e.preventDefault();fermer(e.target);}});
+  else if(e.key==='Enter'&&!l.hidden&&k>=0){e.preventDefault();suivre(e.target,o[k]);}
+  else if(e.key==='Escape'&&!l.hidden){e.preventDefault();const r=l.dataset.race&&$('.retour',l);if(r)suivre(e.target,r);else fermer(e.target);}});
 const options=(o,v)=>Object.entries(o).map(([k,n])=>`<option value="${k}" ${k===v?'selected':''}>${n}</option>`).join('');
 const terrains=Object.fromEntries(Object.entries(W.terrains).map(([k,t])=>[k,t.nom]));
 /* Choix d'un terrain avec images. attr : attributs du champ caché ; u : unité dont on montre la défense. */
