@@ -736,6 +736,7 @@ function partie(){
 /* ---------- lecture sans réseau ---------- */
 const servi=/^https?:$/.test(location.protocol)&&'serviceWorker' in navigator&&'caches' in window;
 if(servi) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(servi){const l=document.createElement('link');l.rel='manifest';l.href='carnet.webmanifest';document.head.append(l);} // inutile, et refusé, en ouverture depuis un dossier
 const adresse=f=>new URL(f.split('/').map(encodeURIComponent).join('/')+'?'+FICHIERS.liste[f],location.href.split('#')[0]).href;
 function telephone(){
   const mo=Math.round(FICHIERS.poids/1e6),tous=Object.keys(FICHIERS.liste),installe=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
@@ -806,8 +807,22 @@ function refaire(s){garder();const y=scrollY;aller(y);viser(s);}
 function jouer(k){etat.campagne=K.campagne(k);etat.scenario='';refaire('[data-campagne]');}
 page.addEventListener('change',e=>{if(e.target.matches('[data-campagne]'))jouer(e.target.value);else if(e.target.matches('[data-scenario]')){etat.scenario=e.target.value;etat.source='scenario';refaire('[data-scenario]');}});
 page.addEventListener('click',e=>{const b=e.target.closest('[data-activer]');if(b)jouer(b.dataset.activer);});
-function theme(t){document.documentElement.dataset.theme=t;const n=t==='jour';$('#theme').innerHTML=`<img src="images/heures/${n?'second_watch':'morning'}.png" alt=""><span>${n?'Nuit':'Jour'}</span>`;$('meta[name=theme-color]').content=n?'#f3f7f0':'#1e2942';$('#theme').setAttribute('aria-label',n?'Passer au thème de nuit':'Passer au thème de jour');}
-$('#theme').onclick=()=>{etat.theme=document.documentElement.dataset.theme==='jour'?'nuit':'jour';garder();theme(etat.theme);};
-theme(etat.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'nuit':'jour'));
+/* ---------- apparence : un thème, de jour ou de nuit ---------- */
+const STYLES=[['carte','Carte ancienne','L’ocre de la carte de Wesnoth, le bois la nuit'],['jeu','Interface du jeu','Les panneaux bleu nuit bordés de bronze'],['pierre','Pierre et forge','Le gris de la roche et l’orange de la braise']];
+const MOMENTS=[['jour','Jour'],['nuit','Nuit'],['','Comme l’appareil']],sombre=matchMedia('(prefers-color-scheme: dark)');
+const styleActif=()=>STYLES.some(s=>s[0]===etat.style)?etat.style:'carte',momentActif=()=>['jour','nuit'].includes(etat.theme)?etat.theme:sombre.matches?'nuit':'jour';
+const echantillon=(s,m)=>`<span class="echantillon" data-style="${s}" data-theme="${m}" aria-hidden="true"><i></i><i></i><i></i></span>`;
+function habiller(){
+  const r=document.documentElement,s=styleActif(),m=momentActif();r.dataset.style=s;r.dataset.theme=m;
+  $('meta[name=theme-color]').content=getComputedStyle(r).getPropertyValue('--bande').trim();
+  const b=$('#theme');b.innerHTML=`${echantillon(s,m)}<b>Thème</b>`;b.setAttribute('aria-label',`Choisir le thème. Actuel : ${STYLES.find(x=>x[0]===s)[1]}, ${m}`);
+}
+function choisirTheme(){
+  const corps=()=>`<div class="apparence" role="group" aria-label="Thème">${STYLES.map(([k,n,d])=>`<button type="button" data-style-k="${k}" aria-pressed="${k===styleActif()}">${echantillon(k,momentActif())}<span><strong>${n}</strong><small>${d}</small></span></button>`).join('')}</div><div class="moments" role="group" aria-label="Moment">${MOMENTS.map(([k,n])=>`<button type="button" data-moment="${k}" aria-pressed="${k===(['jour','nuit'].includes(etat.theme)?etat.theme:'')}">${n}</button>`).join('')}</div>`;
+  ouvrirFeuille('Thème du carnet',`<div id="apparence">${corps()}</div>`);
+  // le changement se voit tout de suite, la fenêtre reste ouverte pour comparer
+  $('#apparence').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset.styleK;if(s)etat.style=s;else etat.theme=b.dataset.moment;garder();habiller();$('#apparence').innerHTML=corps();$(s?`[data-style-k="${s}"]`:`[data-moment="${b.dataset.moment}"]`,feuille).focus();};
+}
+$('#theme').onclick=choisirTheme;sombre.addEventListener('change',()=>{habiller();});habiller();
 $('#version').textContent=W.version; addEventListener('hashchange',()=>aller()); aller();
 })();

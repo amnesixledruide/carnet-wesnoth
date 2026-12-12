@@ -1,5 +1,5 @@
 /* Lecture sans réseau. Chaque fichier est rangé sous « chemin?empreinte » : une mise à jour ne retélécharge que ce qui a changé. */
-const VERSION='8b0f4ed44b17';
+const VERSION='7af0a0d319f8';
 importScripts('donnees/fichiers.js?'+VERSION);
 const CACHE='carnet',RACINE=new URL('./',self.location).pathname,L=FICHIERS.liste,LISTE='donnees/fichiers.js';
 const cle=f=>new URL(f.split('/').map(encodeURIComponent).join('/')+'?'+(f===LISTE?VERSION:L[f]),self.location).href;
