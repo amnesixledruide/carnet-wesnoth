@@ -41,9 +41,9 @@ const liste=e=>e.closest('.champ').querySelector('.propositions');
 function fermer(e){const l=liste(e);l.hidden=true;l.innerHTML='';e.setAttribute('aria-expanded','false');e.removeAttribute('aria-activedescendant');}
 function activer(e,li,voir=true){const l=liste(e);$$('[aria-selected=true]',l).forEach(x=>x.setAttribute('aria-selected','false'));if(!li)return;li.setAttribute('aria-selected','true');e.setAttribute('aria-activedescendant',li.id);if(voir){const h=li.offsetTop,s=($('.race,.retour',l)||{offsetHeight:0}).offsetHeight;if(h<l.scrollTop+s)l.scrollTop=h-s;else if(h+li.offsetHeight>l.scrollTop+l.clientHeight)l.scrollTop=h+li.offsetHeight-l.clientHeight;}}
 function proposer(e,tout,choix){
-  const l=liste(e),q=tout?[]:simple(e.value).split(/\s+/).filter(Boolean),deja=trouver(e.value),camp=e.dataset.unite;let race='',n=0;
+  const l=liste(e),q=tout?[]:simple(e.value).split(/\s+/).filter(Boolean),origine=e.origine||e,deja=trouver(origine.value),camp=e.dataset.unite;let race='',n=0;
   const vus=ORDRE.filter(i=>choix?U[i].race===choix:q.every(m=>cherche.get(i).includes(m)));
-  const court=q.length||choix||!e.closest('#duel')?[]:e.name==='a'?etat.armee.map((m,k)=>[m.id,k]):adversaires().sort((a,b)=>U[a].niveau-U[b].niveau||U[a].nom.localeCompare(U[b].nom,'fr')).map(i=>[i]);
+  const court=q.length||choix||!origine.closest('#duel')?[]:e.name==='a'?etat.armee.map((m,k)=>[m.id,k]):adversaires().sort((a,b)=>U[a].niveau-U[b].niveau||U[a].nom.localeCompare(U[b].nom,'fr')).map(i=>[i]);
   const tete=court.length?`<li class="race" role="presentation">${e.name==='a'?'Ton armée':'Adversaires du scénario'}</li>`+court.map(([i,k])=>{const m=etat.armee[k];return `<li role="option" id="${l.id}-${n++}" data-id="${i}" ${m?`data-membre="${k}"`:''} aria-selected="false"><img src="${image(i,camp)}" alt="" loading="lazy" width="48" height="48"><span><strong>${U[i].nom}</strong><small>${m?`${m.pv?m.pv+' PV':'pleine santé'}, ${m.xp||0} XP`:`niveau ${U[i].niveau}`}</small></span></li>`;}).join(''):'';
   const parRace=()=>(tete?'<li class="race" role="presentation">Toutes les races</li>':'')+RACES.map(r=>`<li role="option" class="choix-race" id="${l.id}-${n++}" data-race="${r.cle}" aria-selected="false"><img src="${image(r.modele,camp)}" alt="" width="48" height="48"><span><strong>${r.nom}</strong><small>${r.n} unité${r.n>1?'s':''}</small></span></li>`).join('');
   const retour=choix?`<li role="option" class="retour" id="${l.id}-${n++}" data-retour aria-selected="false"><span><strong>${maj(W.races[choix].nom)}</strong><small>Revenir aux races</small></span></li>`:'';
@@ -56,20 +56,31 @@ function proposer(e,tout,choix){
 function prendre(e,id,membre){e.dataset.membre=membre===undefined?'':membre;e.value=etiquette(id);e.style.backgroundImage=`url('${image(id,e.dataset.unite)}')`;e.setCustomValidity('');fermer(e);e.dispatchEvent(new Event('change',{bubbles:true}));}
 /* Une ligne de la liste : une race à ouvrir, le retour aux races, ou une unité à prendre. */
 function suivre(e,li){
+  if(e.origine)e.blur();
   if(li.dataset.race)proposer(e,true,li.dataset.race);
   else if('retour' in li.dataset){const k=liste(e).dataset.race;proposer(e,true);activer(e,$(`[data-race="${k}"]`,liste(e)));}
-  else prendre(e,li.dataset.id,li.dataset.membre);
+  else{if(e.origine)choisir.close();prendre(e.origine||e,li.dataset.id,li.dataset.membre);}
 }
 const estChamp=e=>e.target.matches&&e.target.matches('input[data-unite]');
-page.addEventListener('click',e=>{if(estChamp(e)&&liste(e.target).hidden){e.target.select();proposer(e.target,true);}});
-page.addEventListener('input',e=>{if(!estChamp(e))return;const i=trouver(e.target.value);e.target.style.backgroundImage=i?`url('${image(i,e.target.dataset.unite)}')`:'';proposer(e.target,!e.target.value);});
-page.addEventListener('focusout',e=>{if(estChamp(e))fermer(e.target);});
-page.addEventListener('mousedown',e=>{if(e.target.closest('.propositions'))e.preventDefault();});
-page.addEventListener('click',e=>{const li=e.target.closest('.champ:not(.terrain) .propositions [role=option]');if(li)suivre($('input',li.closest('.champ')),li);});
-page.addEventListener('keydown',e=>{if(!estChamp(e))return;const l=liste(e.target),o=$$('[role=option]',l),k=o.findIndex(x=>x.getAttribute('aria-selected')==='true');
+/* Au doigt, toucher le champ ouvre la liste en plein écran : le clavier ne sort que si on touche la recherche. */
+const choisir=$('#choisir'),tactile=matchMedia('(hover:none) and (pointer:coarse)');
+function ouvrirChoix(e){
+  const nom=e.closest('label').firstChild.textContent;
+  choisir.innerHTML=`<div class="tete-choix"><h2 id="titre-choisir" tabindex="-1" autofocus>${nom}</h2><button type="button">Fermer</button></div><div class="champ"><label>Rechercher par nom<input type="search" data-unite="${e.dataset.unite}" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="choix-panneau" autocomplete="off" autocorrect="off" enterkeyhint="search"></label><ul class="propositions" id="choix-panneau" role="listbox" aria-label="${nom}"></ul></div>`;
+  const i=$('input',choisir);i.origine=e;$('button',choisir).onclick=()=>choisir.close();choisir.showModal();proposer(i,true);
+}
+page.addEventListener('click',e=>{const l=tactile.matches&&e.target.closest('.champ:not(.terrain) label');if(l){e.preventDefault();e.stopImmediatePropagation();ouvrirChoix($('input',l));}});
+for(const zone of [page,choisir]){
+zone.addEventListener('click',e=>{if(estChamp(e)&&liste(e.target).hidden){e.target.select();proposer(e.target,true);}});
+zone.addEventListener('input',e=>{if(!estChamp(e))return;const i=trouver(e.target.value);e.target.style.backgroundImage=i?`url('${image(i,e.target.dataset.unite)}')`:'';proposer(e.target,!e.target.value);});
+zone.addEventListener('focusout',e=>{if(estChamp(e)&&!e.target.origine)fermer(e.target);});
+zone.addEventListener('mousedown',e=>{if(e.target.closest('.propositions'))e.preventDefault();});
+zone.addEventListener('click',e=>{const li=e.target.closest('.champ:not(.terrain) .propositions [role=option]');if(li)suivre($('input',li.closest('.champ')),li);});
+zone.addEventListener('keydown',e=>{if(!estChamp(e))return;const l=liste(e.target),o=$$('[role=option]',l),k=o.findIndex(x=>x.getAttribute('aria-selected')==='true');
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(l.hidden)proposer(e.target,true);else if(o.length)activer(e.target,o[k<0?(e.key==='ArrowDown'?0:o.length-1):(k+(e.key==='ArrowDown'?1:-1)+o.length)%o.length]);}
   else if(e.key==='Enter'&&!l.hidden&&k>=0){e.preventDefault();suivre(e.target,o[k]);}
-  else if(e.key==='Escape'&&!l.hidden){e.preventDefault();const r=l.dataset.race&&$('.retour',l);if(r)suivre(e.target,r);else fermer(e.target);}});
+  else if(e.key==='Escape'&&!l.hidden){e.preventDefault();const r=l.dataset.race&&$('.retour',l);if(r)suivre(e.target,r);else if(e.target.origine)choisir.close();else fermer(e.target);}});
+}
 const options=(o,v)=>Object.entries(o).map(([k,n])=>`<option value="${k}" ${k===v?'selected':''}>${n}</option>`).join('');
 const terrains=Object.fromEntries(Object.entries(W.terrains).map(([k,t])=>[k,t.nom]));
 /* Choix d'un terrain avec images. attr : attributs du champ caché ; u : unité dont on montre la défense. */
@@ -77,7 +88,7 @@ let numTerrain=0;
 const champTerrain=(label,attr,val,u)=>{const n='terrain-'+numTerrain++,im=k=>`<img src="images/${W.terrains[k].img}" alt="" width="36" height="36">`,def=k=>u?(u.dep[k]>=99?'inaccessible':u.def[k]+' % de défense'):'';
   const l=Object.keys(terrains).filter(k=>!u||k===val||u.dep[k]<99);
   return `<div class="champ terrain"><span class="etiquette" id="${n}-e">${label}</span><input type="hidden" ${attr} value="${val}"><button type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="${n}-e ${n}-b" id="${n}-b">${im(val)}${terrains[val]}</button><ul class="propositions" role="listbox" tabindex="-1" aria-labelledby="${n}-e" hidden>${l.map(k=>`<li role="option" id="${n}-${k}" data-terrain="${k}" aria-selected="${k===val}">${im(k)}<span><strong>${terrains[k]}</strong>${u?`<small>${def(k)}</small>`:''}</span></li>`).join('')}</ul></div>`;};
-const viser=s=>{const e=$(s);if(e)(e.type==='hidden'?$('button',e.parentNode):e).focus({preventScroll:true});};
+const viser=s=>{const e=$(s);if(e&&!(tactile.matches&&e.matches('[data-unite]')))(e.type==='hidden'?$('button',e.parentNode):e).focus({preventScroll:true});};
 function ouvrirTerrain(c,oui){const l=$('.propositions',c),b=$('button',c);l.hidden=!oui;b.setAttribute('aria-expanded',oui);if(oui){const v=$('input',c).value;$$('[role=option]',l).forEach(o=>o.setAttribute('aria-selected',o.dataset.terrain===v));l.focus({preventScroll:true});marquer(l,$('[aria-selected=true]',l));}}
 function marquer(l,o){if(!o)return;$$('[aria-selected=true]',l).forEach(x=>x.setAttribute('aria-selected','false'));o.setAttribute('aria-selected','true');l.setAttribute('aria-activedescendant',o.id);if(o.offsetTop<l.scrollTop)l.scrollTop=o.offsetTop;else if(o.offsetTop+o.offsetHeight>l.scrollTop+l.clientHeight)l.scrollTop=o.offsetTop+o.offsetHeight-l.clientHeight;}
 function choisirTerrain(c,k){const i=$('input',c);ouvrirTerrain(c,false);$('button',c).focus({preventScroll:true});if(i.value!==k){i.value=k;i.dispatchEvent(new Event('change',{bubbles:true}));}}
@@ -547,7 +558,7 @@ function aller(garde){
   cle=null;if(!connu) history.replaceState({...history.state,cle:Date.now().toString(36)+Math.random().toString(36).slice(2,6)},'');
   const [chemin,req]=location.hash.replace(/^#\/?/,'').split('?'),[r,...a]=chemin.split('/').map(x=>{try{return decodeURIComponent(x);}catch(e){return x;}});
   $('#nav').innerHTML=NAV.map(([k,n])=>`<a href="#/${k}" ${k===r?'aria-current="page"':''}>${n}</a>`).join('');
-  barre(r);if(plusMenu.open) plusMenu.close();
+  barre(r);if(plusMenu.open) plusMenu.close();if(choisir.open) choisir.close();
   if(r==='unites') unites(a[0],new URLSearchParams(req||'').get('q'));
   else if(ROUTES[r]) ROUTES[r](...a);
   else page.innerHTML='<h1>Page introuvable</h1><p>Cette adresse ne mène nulle part. <a href="#/">Revenir à l’accueil</a>.</p>';

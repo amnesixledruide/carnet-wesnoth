@@ -104,6 +104,14 @@ h4{font:700 1rem LatoJeu,sans-serif;margin:16px 0 6px}.branche li small{display:
 .propositions .race{position:sticky;top:0;background:var(--vert);color:var(--sur-vert);font-weight:700;padding:4px 12px;z-index:1}
 .choix-race::after,.retour::before{content:"";flex:none;width:8px;height:8px;border:solid var(--doux);border-width:2px 2px 0 0;transform:rotate(45deg);margin:0 6px 0 auto}
 .propositions .retour{position:sticky;top:0;z-index:1;min-height:48px;background:var(--vert);color:var(--sur-vert)}.retour::before{border-color:currentColor;transform:rotate(-135deg);margin:0 4px 0 6px}.propositions .retour[aria-selected=true]{text-decoration:underline}.propositions .retour small{color:inherit}
+/* Au doigt : choix d'unité en plein écran, sans clavier tant qu'on ne cherche pas */
+@media(hover:none) and (pointer:coarse){#page .champ:not(.terrain) label{cursor:pointer}#page .champ input[data-unite]{pointer-events:none}}
+#choisir{border:0;margin:0;padding:calc(8px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left));width:100%;height:100dvh;max-width:none;max-height:none;background:var(--feuille);color:var(--encre);overflow:hidden}
+#choisir[open]{display:flex;flex-direction:column}body:has(#choisir[open]){overflow:hidden}
+.tete-choix{display:flex;align-items:center;justify-content:space-between;gap:12px}.tete-choix h2{margin:0;font-size:1.3rem;outline:0}#choisir button{min-height:44px}
+#choisir .champ{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:8px}#choisir .champ input{width:100%;background-image:none!important;padding-left:12px;font-size:1rem}
+#choisir .propositions{position:static;flex:1;min-height:0;width:auto;max-width:none;max-height:none;margin:10px -16px 0;border:0;border-top:2px solid var(--vert);border-radius:0;padding-bottom:calc(20px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+#choisir .propositions [role=option]{min-height:60px;padding:4px 16px;border-bottom:1px solid var(--trait)}#choisir .propositions strong{font-size:1.06rem}
 /* Détail des coups */
 .hex.mini{--t:34px}.hex.mini img{width:34px;height:34px}.qui{display:flex;align-items:center;gap:8px}#detail h3{margin-top:26px}#detail .duel{margin-top:8px}#detail h4{margin-top:0}
 .coup td small,.coup th small{display:block}.coup th,.coup td{padding-right:30px}.coup thead th{color:var(--encre)}
