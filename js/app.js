@@ -190,16 +190,32 @@ function blocTemps(id){
 }
 
 /* ---------- pages ---------- */
+/* Téléphone : grille de races ou de factions, et unités de l'armée en raccourci. */
+const tuile=(vers,id,nom,detail,camp='rouge')=>`<li><a class="tuile" href="#/${vers}">${hex(id,'petit',camp)}<span><strong>${nom}</strong><small>${detail}</small></span></a></li>`;
+const grilleRaces=l=>`<ul class="tuiles">${l.join('')}</ul>`;
+const raccourcis=(vers,garde=()=>true)=>{const l=[...new Set(etat.armee.map(m=>m.id))].filter(garde);return l.length?`<h2>Ton armée</h2>${grilleRaces(l.map(i=>tuile(`${vers}/${lien(i)}`,i,U[i].nom,`niveau ${U[i].niveau}`)))}`:'';};
+const nombre=(n,mot)=>`${n} ${mot}${n>1?'s':''}`;
+function accueilTel(){
+  const r=etat.armee.length?K.classer(etat.armee,ctx()).find(m=>!m.fin):null,choix=etat.armee.find(u=>U[u.id].evolutions.length>1),suite=prochaine();
+  const action=(vers,images,titre,texte)=>`<li><a class="action" href="#/${vers}"><span class="images">${images}</span><span><strong>${titre}</strong><small>${texte}</small></span></a></li>`;
+  return `<h1>Que veux-tu faire ?</h1>${champ('u','Chercher une unité')}<ul class="actions">
+  ${action('combat',hex(duel.a,'petit')+hex(duel.d,'petit','bleu'),'Est-ce que j’attaque ?',`${U[duel.a].nom} contre ${U[duel.d].nom}`)}
+  ${action('armee',hex(r?r.id:'Dwarvish Fighter','petit'),'À qui donner l’XP ?',r?`Priorité : ${U[r.id].nom}, ${r.xp} XP sur ${r.xpMax}`:etat.armee.length?'Toutes tes unités sont au maximum':'Commence par ajouter ton armée')}
+  ${choix?action('evolution/'+lien(choix.id),hex(choix.id,'petit'),'Quelle évolution choisir ?',`Pour ton unité : ${U[choix.id].nom}`):action('evolution',hex('Spearman','petit'),'Quelle évolution choisir ?','Choisis une race, puis une unité')}
+  ${suite?action('coach/'+suite.id,hex(suite.scene.moi[0],'petit'),'M’entraîner',suite.titre):action('coach',hex('Mage','petit'),'M’entraîner','Toutes les situations sont réussies')}</ul>`;
+}
 function accueil(){
   const perso=etat.armee.find(u=>U[u.id].evolutions.length>1),id=perso?perso.id:'Spearman',c=K.comparer(id,ctx());
-  page.innerHTML=`<section class="ouverture"><div><h1>Choisis mieux, gagne plus souvent</h1><p>Décris ta situation. Le carnet calcule avec les vrais chiffres du jeu et t’explique pourquoi.</p>
+  const tel=petit.matches;
+  page.innerHTML=`${tel?accueilTel():`<section class="ouverture"><div><h1>Choisis mieux, gagne plus souvent</h1><p>Décris ta situation. Le carnet calcule avec les vrais chiffres du jeu et t’explique pourquoi.</p>
   <form data-form="aller" class="ligne">${champ('u','Chercher une unité')}<button class="principal">Ouvrir</button></form></div>${arbre(id,perso&&c.verdict.type==='net'?[c.verdict.gagnant]:[],'evolution','petit')}</section>
-  <div class="decisions"><a href="#/evolution"><h3>Quelle évolution choisir ?</h3><p>Compare les branches selon ton armée et tes ennemis.</p></a><a href="#/armee"><h3>À qui donner l’XP ?</h3><p>Classe tes unités et trouve leurs cibles.</p></a><a href="#/combat"><h3>Est-ce que j’attaque ?</h3><p>Chances de tuer et de mourir, au pour cent près.</p></a><a href="#/coach"><h3>M’entraîner</h3><p>Décide, donne ta raison, puis compare.</p></a></div>
+  <div class="decisions"><a href="#/evolution"><h3>Quelle évolution choisir ?</h3><p>Compare les branches selon ton armée et tes ennemis.</p></a><a href="#/armee"><h3>À qui donner l’XP ?</h3><p>Classe tes unités et trouve leurs cibles.</p></a><a href="#/combat"><h3>Est-ce que j’attaque ?</h3><p>Chances de tuer et de mourir, au pour cent près.</p></a><a href="#/coach"><h3>M’entraîner</h3><p>Décide, donne ta raison, puis compare.</p></a></div>`}
   <h2>Aide-mémoire</h2><div class="defile"><table><tbody>
   <tr><th scope="row">Jour et nuit</th><td>Loyal : +25 % le jour, −25 % la nuit. Chaotique : l’inverse. Neutre : aucun effet. Liminal : +25 % à l’aube et au crépuscule.</td></tr>
   <tr><th scope="row">XP</th><td>Un combat rapporte le niveau de l’adversaire. Le tuer rapporte ${W.constantes.kill_experience} × son niveau (${W.constantes.kill_experience/2} pour un niveau 0).</td></tr>
   <tr><th scope="row">Or</th><td>${W.constantes.base_income} par tour, plus ${W.constantes.village_income} par village. Chaque village entretient ${W.constantes.village_support} niveau d’unité. Rappeler un vétéran coûte ${W.constantes.recall_cost}.</td></tr>
   <tr><th scope="row">Soins</th><td>Village : 8 PV. Repos d’un tour complet : ${W.constantes.rest_heal_amount} PV. Poison : −${W.constantes.poison_amount} PV par tour.</td></tr></tbody></table></div><p><small>Un scénario peut modifier l’or et l’XP : vérifie ses réglages en jeu.</small></p><p class="ligne"><a class="bouton" href="#/calculs">Calculer mon or et mon XP</a><a class="bouton" href="#/glossaire">Chercher un mot</a></p>`;
+  if(tel){$('[name=u]').addEventListener('change',e=>{const i=trouver(e.target.value);if(i)location.hash='#/unites/'+lien(i);});return;}
   $('[data-form=aller]').onsubmit=e=>{e.preventDefault();const i=trouver(e.target.u.value);location.hash=i?'#/unites/'+lien(i):'#/unites?q='+encodeURIComponent(e.target.u.value);};
 }
 /* Tous les arbres complets, du plus faible (gauche, haut) au plus fort (droite, bas), par race ou par faction. */
@@ -225,13 +241,17 @@ function groupesCamp(ids,tri,choix){
 }
 /* Avec une campagne : seulement ceux qui y jouent, recrues puis adversaires. */
 function listeCampagne(){
+  const tel=petit.matches,seul=tel?groupeTel:etat.liste.groupe;
   const l=etat.liste,c=W.campagnes[etat.campagne];
   const q=K.impliques(etat.scenario),camps=[['recrues','Tu peux recruter','recrutable','rouge'],['ennemis','Tes adversaires','adversaire','bleu'],['camp','Aussi dans ton camp','dans ton camp','rouge']].map(([k,titre,mot,couleur])=>({k,titre,mot,couleur,ids:new Set(q[k]),groupes:groupesCamp(q[k],l.tri,l.choix)}));
   const noms=new Map(camps.flatMap(x=>x.groupes.map(g=>[g.cle,g.nom]))); if(l.groupe&&!noms.has(l.groupe)) l.groupe='';
   const r=(i,x)=>{const n=suites(i).sort(parForce),u=F(i),ou=U[i]?`a class="noeud" href="#/${U[i].evolutions.length?'evolution':'unites'}/${lien(i)}"`:'span class="noeud"';
     return `<li><${ou}>${hex(i,'petit',x.couleur)}<span><strong>${u.nom}</strong><small>niveau ${u.niveau}${n.length>1?`, ${n.length} choix`:''}${U[i]?'':', sans fiche'}${x.ids.has(i)?` <b class="joue ${x.k}">${x.mot}</b>`:''}</small></span></${U[i]?'a':'span'}>${n.length?`<ul>${n.map(k=>r(k,x)).join('')}</ul>`:''}</li>`;};
-  const corps=x=>{const g=x.groupes.filter(y=>!l.groupe||y.cle===l.groupe);return g.length?g.map(y=>`<section class="groupe"><h3>${y.nom}</h3>${y.arbres.map(i=>`<div class="defile"><ul class="arbre">${r(i,x)}</ul></div>`).join('')}</section>`).join(''):`<p>${x.ids.size?'Aucune unité ne correspond à ces filtres.':x.k==='recrues'?'Aucun recrutement dans ce scénario.':'Aucun adversaire dans ce scénario.'}</p>`;};
+  const corps=x=>{const g=x.groupes.filter(y=>!seul||y.cle===seul);if(tel&&!seul&&g.length)return grilleRaces(g.map(y=>tuile('evolution/groupe/'+lien(y.cle),y.arbres[0],y.nom,nombre(y.arbres.length,'arbre'),x.couleur)));return g.length?g.map(y=>`<section class="groupe"><h3>${y.nom}</h3>${y.arbres.map(i=>`<div class="defile"><ul class="arbre">${r(i,x)}</ul></div>`).join('')}</section>`).join(''):`<p>${x.ids.size?'Aucune unité ne correspond à ces filtres.':x.k==='recrues'?'Aucun recrutement dans ce scénario.':'Aucun adversaire dans ce scénario.'}</p>`;};
   const [rec,enn,camp]=camps,mot=l.tri==='faction'?'Faction':'Race';
+  const titre=x=>tel&&seul&&!x.groupes.some(y=>y.cle===seul)?'':`<h2 class="camp-titre ${x.k}">${x.titre}</h2>${corps(x)}`;
+  if(tel){page.innerHTML=seul?`<p><a href="#/evolution">Toutes les ${mot.toLowerCase()}s</a></p><h1>${noms.get(seul)||c.nom}</h1><p>Dans ${c.nom}.</p>${titre(rec)}${titre(enn)}${camp.groupes.some(y=>y.cle===seul)?`<details><summary>Aussi dans ton camp, sans être recrutables (dévoile l’histoire)</summary>${corps(camp)}</details>`:''}`
+   :`<h1>${c.nom}</h1>${filtresTel(l)}${raccourcis('evolution',i=>U[i].evolutions.length)}${titre(rec)}${titre(enn)}${camp.ids.size?`<details><summary>Aussi dans ton camp, sans être recrutables (dévoile l’histoire)</summary>${corps(camp)}</details>`:''}<p><small>Toutes difficultés réunies : en facile, certains adversaires n’apparaissent pas.</small></p>`;return;}
   page.innerHTML=`<h1>${c.nom}</h1><p>Seulement les unités qui jouent dans ${etat.scenario?'ce scénario':'cette campagne'}. L’étiquette signale celles que tu recrutes ou affrontes vraiment ; les autres sont leurs évolutions.</p>
   ${champCampagne()}
   <form class="ligne" id="tri"><label>Classer par<select name="tri">${options({race:'Race',faction:'Faction'},l.tri)}</select></label><label>${mot}<select name="groupe">${options({'':'Toutes',...Object.fromEntries([...noms].sort((a,b)=>a[1].localeCompare(b[1],'fr')))},l.groupe)}</select></label><label><input type="checkbox" name="choix" ${l.choix?'checked':''}> Seulement les arbres avec un choix à faire</label></form>
@@ -239,51 +259,71 @@ function listeCampagne(){
   ${camp.ids.size?`<details><summary>Aussi dans ton camp, sans être recrutables : chefs, renforts, alliés (dévoile l’histoire)</summary>${corps(camp)}</details>`:''}
   <p><small>D’après les fichiers du jeu, toutes difficultés réunies : en facile, certains adversaires n’apparaissent pas. Un allié qui se retourne contre toi peut figurer des deux côtés. « Sans fiche » : unité propre à la campagne.</small></p>`;
 }
+let groupeTel='';
+const triTel=l=>`<form class="ligne" id="tri"><label>Classer par<select name="tri">${options({race:'Race',faction:'Faction'},l.tri)}</select></label><label><input type="checkbox" name="choix" ${l.choix?'checked':''}> Avec un choix à faire</label></form>`;
+let filtresOuverts=false;
+const filtresTel=l=>`<details class="reglages filtres" ${filtresOuverts?'open':''}><summary>${etat.campagne?W.campagnes[etat.campagne].nom+(etat.scenario?' : un scénario':''):'Campagne et filtres'}</summary>${champCampagne()}${triTel(l)}</details>`;
 function brancherListe(){
-  const l=etat.liste;$('#tri').onsubmit=e=>e.preventDefault();
+  const d=$('.filtres');if(d)d.ontoggle=()=>{filtresOuverts=d.open;};
+  const l=etat.liste;if(!$('#tri'))return;$('#tri').onsubmit=e=>e.preventDefault();
   $('#tri').onchange=e=>{const n=e.target.name;l[n]=n==='choix'?e.target.checked:e.target.value;if(n==='tri')l.groupe='';garder();listeEvolutions();$(`#tri [name=${n}]`).focus();};
 }
 function listeEvolutions(){
   if(etat.campagne){listeCampagne();brancherListe();return;}
   const l=etat.liste,tous=groupesEvolution(l.tri,l.choix); if(l.groupe&&!tous.some(g=>g.cle===l.groupe)) l.groupe='';
-  const vus=l.groupe?tous.filter(g=>g.cle===l.groupe):tous,mot=l.tri==='faction'?'Faction':'Race';
+  const tel=petit.matches,seul=tel?groupeTel:l.groupe,vus=seul?tous.filter(g=>g.cle===seul):tous,mot=l.tri==='faction'?'Faction':'Race';
   const r=(i,f)=>{const n=suites(i).sort(parForce),s=K.facultatives(i);return `<li><a class="noeud ${f?'facultatif':''}" href="#/${n.length?'evolution':'unites'}/${lien(i)}">${hex(i,'petit')}<span><strong>${U[i].nom}</strong><small>niveau ${U[i].niveau}${n.length>1?`, ${n.length} choix`:''}${f?`<br>Seulement dans : ${nomsCampagnes(f.campagnes)}`:''}</small></span></a>${n.length?`<ul>${n.map(k=>r(k,s.find(x=>x.id===k))).join('')}</ul>`:''}</li>`;};
+  if(tel&&!seul){page.innerHTML=`<h1>Évolutions</h1>${champ('u','Chercher une unité')}${raccourcis('evolution',i=>U[i].evolutions.length)}${filtresTel(l)}${grilleRaces(tous.map(g=>tuile('evolution/groupe/'+lien(g.cle),g.arbres[0],g.nom,nombre(g.arbres.length,'arbre'))))}`;
+    $('[name=u]').addEventListener('change',e=>{const i=trouver(e.target.value);if(i)location.hash='#/evolution/'+lien(i);});brancherListe();return;}
+  if(tel){page.innerHTML=`<p><a href="#/evolution">Toutes les ${mot.toLowerCase()}s</a></p><h1>${vus.length?vus[0].nom:'Aucun arbre'}</h1><p>Du plus faible au plus fort, en descendant. Choisis une unité pour comparer ses voies.</p>${vus.map(g=>`<section class="groupe">${g.arbres.map(i=>`<div class="defile"><ul class="arbre">${r(i)}</ul></div>`).join('')}</section>`).join('')||'<p>Le filtre « Avec un choix à faire » masque ce groupe.</p>'}`;return;}
   page.innerHTML=`<h1>Toutes les évolutions</h1><p>Chaque arbre va du niveau le plus faible<span class="large">, à gauche,</span> au plus fort<span class="large">, à droite</span><span class="etroit">, en descendant</span>. Choisis une unité pour comparer ses voies.${etat.campagne?'':' En pointillés : les évolutions réservées à certaines campagnes.'}</p>
   ${champCampagne()}
   <form class="ligne" id="tri"><label>Classer par<select name="tri">${options({race:'Race',faction:'Faction'},l.tri)}</select></label><label>${mot}<select name="groupe">${options({'':'Toutes',...Object.fromEntries(tous.map(g=>[g.cle,g.nom]))},l.groupe)}</select></label><label><input type="checkbox" name="choix" ${l.choix?'checked':''}> Seulement les arbres avec un choix à faire</label></form>
   ${vus.map(g=>`<section class="groupe"><h2>${g.nom}</h2>${g.arbres.map(i=>`<div class="defile"><ul class="arbre">${r(i)}</ul></div>`).join('')}</section>`).join('')}`;
   brancherListe();
 }
-function evolution(id){
-  if(!id||!U[id]){
-listeEvolutions(); return;
-  }
+/* Téléphone : la page d'une évolution se lit par onglets. */
+const ONGLETS=[['choix','Choix'],['voies','Voies'],['temps','Temps'],['comparer','Comparer'],['reglages','Réglages']];
+let onglet={id:'',k:'choix'};
+function poserOnglets(){
+  const z=$('#onglets'),l=ONGLETS.filter(([k])=>$(`[data-onglet=${k}]`)&&$$(`[data-onglet=${k}]`).some(e=>e.textContent.trim()));if(!z)return;
+  if(!l.some(([k])=>k===onglet.k))onglet.k='choix';
+  z.innerHTML=l.map(([k,n])=>`<button type="button" data-k="${k}" ${k===onglet.k?'aria-current="true"':''}>${n}</button>`).join('');
+  $$('[data-onglet]').forEach(e=>e.classList.toggle('cache',e.dataset.onglet!==onglet.k));
+  $$('button',z).forEach(b=>b.onclick=()=>changerOnglet(b.dataset.k));
+}
+function changerOnglet(k){onglet.k=k;poserOnglets();const z=$('#onglets');$(`[data-k=${k}]`,z).focus({preventScroll:true});const h=$('h1',page).offsetTop-12;if(scrollY>h)scrollTo(0,Math.max(0,h));}
+page.addEventListener('click',e=>{const b=e.target.closest('[data-vers]');if(b)changerOnglet(b.dataset.vers);});
+function evolution(id,k){
+  if(!id||!U[id]){groupeTel=id==='groupe'&&k||'';if(groupeTel&&!petit.matches){etat.liste.groupe=groupeTel;}listeEvolutions();return;}
+  const tel=petit.matches;if(onglet.id!==id)onglet={id,k:'choix'};
   const situe=etat.armee.length>0||ennemis().length>0,c=K.comparer(id,ctx(),{bascules:true}),u=U[id],a=c.branches.length>1&&window.AVIS[id],g=c.branches[0];
   let v='';
   if(c.verdict.type==='aucune') v=sansFiche(id).length?'<p><strong>Une seule évolution, propre à cette campagne.</strong></p>':`<p><strong>${u.nom} est au bout de son évolution.</strong> Chaque palier d’XP lui donne encore 3 PV et un soin complet, mais l’XP sert mieux à d’autres.</p>`;
   if(c.verdict.type==='unique') v=`<p><strong>Aucun choix à faire : ${u.nom} devient ${K.facultatives(id).length?'normalement':'toujours'} ${U[g.id].nom}.</strong></p><p>La vraie question est de savoir s’il mérite l’XP. <a href="#/armee">Compare-le au reste de ton armée</a>.</p>`;
   if(c.verdict.type==='net') v=`<p><strong>${situe?`Prends ${U[g.id].nom}`:`À première vue, ${U[g.id].nom}`}</strong>, d’après le calcul (${Math.round(g.note)} contre ${Math.round(c.branches[1].note)}).</p>`;
   if(c.verdict.type==='serre') v=`<p><strong>Les deux premiers choix se valent</strong> : ${U[g.id].nom} et ${U[c.branches[1].id].nom} sont à ${c.verdict.ecart<1?'moins d’un point':Math.round(c.verdict.ecart)+' points'} d’écart. Décide selon l’avis ci-dessous et ta façon de jouer.</p>`;
-  if(c.branches.length>1&&!situe) v+='<p>Je ne connais encore ni ton armée ni tes ennemis : ce résultat est provisoire. <a href="#/armee">Renseigne ton armée</a>, puis indique tes ennemis ci-dessous.</p>';
+  if(c.branches.length>1&&!situe) v+='<p>Je ne connais encore ni ton armée ni tes ennemis : ce résultat est provisoire. <a href="#/armee">Renseigne ton armée</a>, puis indique tes ennemis '+(tel?'dans <button type="button" class="lien" data-vers="reglages">Réglages</button>':'ci-dessous')+'.</p>';
   else if(c.branches.length>1&&!etat.armee.length) v+='<p><a href="#/armee">Renseigne ton armée</a> pour que le calcul tienne compte des rôles qui te manquent.</p>';
   const gagne=situe&&c.verdict.type==='net',croissant=[...c.branches].reverse(),et=K.etages(id,ctx()),notes=Object.fromEntries(et.flatMap(e=>e.unites.map(n=>[n.id,n])));
   const prises=c.branches.length>0;
-  page.innerHTML=`<p><a href="#/evolution">Toutes les évolutions</a></p><h1>${u.nom}</h1>${a?`<p>${a.resume}</p>`:''}
-  ${champCampagne()}<div class="verdict">${v}</div>${rappelCampagne(id)}<nav class="sommaire" aria-label="Dans cette page"></nav>
-  ${prises?`<h2>Toutes les voies, jusqu’au dernier niveau</h2><p>${c.branches.length>1?'<span class="large">Les niveaux montent de gauche à droite.</span><span class="etroit">Les niveaux montent en descendant, chacun décalé à droite du précédent.</span> À chaque embranchement, la voie la mieux notée est en bas.':'<span class="large">Les niveaux montent de gauche à droite.</span><span class="etroit">Les niveaux montent en descendant.</span>'} Le chiffre est la note de l’unité à ce niveau.</p>${arbreNote(id,notes,gagne?g.id:null)}<div id="temps"></div>`:''}
-  ${blocContexte()}${c.branches.length>1?blocPoids():''}
-  ${c.branches.length>1?`<h2>Le prochain choix</h2><p>De la moins bien notée<span class="large">, à gauche,</span> à la mieux notée<span class="large">, à droite</span><span class="etroit">, plus bas</span>.</p>`:prises?'<h2>Le prochain niveau</h2>':''}
+  page.innerHTML=`<p><a href="#/evolution">Toutes les évolutions</a></p><h1>${u.nom}</h1>${tel?'<nav class="onglets" id="onglets" aria-label="Parties de la page"></nav>':''}<div data-onglet="choix">${a?`<p>${a.resume}</p>`:''}</div>
+  <div data-onglet="reglages">${champCampagne()}</div><div data-onglet="choix"><div class="verdict">${v}</div>${rappelCampagne(id)}</div>${tel?'':'<nav class="sommaire" aria-label="Dans cette page"></nav>'}
+  ${prises?`<div data-onglet="voies"><h2>Toutes les voies, jusqu’au dernier niveau</h2><p>${c.branches.length>1?'<span class="large">Les niveaux montent de gauche à droite.</span><span class="etroit">Les niveaux montent en descendant, chacun décalé à droite du précédent.</span> À chaque embranchement, la voie la mieux notée est en bas.':'<span class="large">Les niveaux montent de gauche à droite.</span><span class="etroit">Les niveaux montent en descendant.</span>'} Le chiffre est la note de l’unité à ce niveau.</p>${arbreNote(id,notes,gagne?g.id:null)}</div><div id="temps" data-onglet="temps"></div>`:''}
+  <div data-onglet="reglages">${blocContexte()}${c.branches.length>1?blocPoids():''}</div>
+  <div data-onglet="choix">  ${c.branches.length>1?`<h2>Le prochain choix</h2><p>De la moins bien notée<span class="large">, à gauche,</span> à la mieux notée<span class="large">, à droite</span><span class="etroit">, plus bas</span>.</p>`:prises?'<h2>Le prochain niveau</h2>':''}
   <div class="branches">${croissant.map(b=>`<section class="branche ${gagne&&b===g?'gagne':''}"><header>${hex(b.id)}<div><h3>${U[b.id].nom}</h3><small>${gagne&&b===g?'<b>Conseillé.</b> ':''}Note ${Math.round(b.note)}${b.chemin.length>1?`, puis ${b.chemin.slice(1).map(i=>U[i].nom).join(', ')}`:', dernier niveau'}</small></div></header>
    ${a?`<div class="avis"><p><strong>Avis :</strong> ${a.quand[b.id]}</p></div>`:''}
-   ${jauge('Attaque',b.parts.attaque)}${jauge('Défense',b.parts.defense)}${jauge('Rôle',b.parts.role)}${jauge('Mobilité',b.parts.mobilite)}${jauge('Atouts',b.parts.atouts)}
+   ${tel?'<details><summary>Notes, pouvoirs et combats</summary>':''}${jauge('Attaque',b.parts.attaque)}${jauge('Défense',b.parts.defense)}${jauge('Rôle',b.parts.role)}${jauge('Mobilité',b.parts.mobilite)}${jauge('Atouts',b.parts.atouts)}
    ${blocAtouts(b)}
-   <h4>Au combat</h4><ul>${b.raisons.map(r=>`<li>${r}</li>`).join('')}</ul></section>`).join('')}</div>
-  ${a?`<p class="note"><strong>Le piège :</strong> ${a.piege}</p>`:''}
-  ${prises?tableauArbre(et):''}
-  ${c.branches.length>1?`<h2>Ce qui changerait le conseil</h2>${c.bascules.length?`<p>J’ai refait le calcul dans d’autres circonstances. ${U[g.id].nom} ne serait plus premier si :</p><ul>${c.bascules.map(b=>`<li>${b.texte} : ${U[b.gagnant].nom} passe devant${b.ecart<3?', de peu':''}.</li>`).join('')}</ul>`:`<p>J’ai refait le calcul contre chaque faction, de jour, de nuit, pour une campagne courte ou longue, et avec ses rôles déjà couverts : ${U[g.id].nom} reste premier. Ton style de jeu peut quand même justifier l’autre voie.</p>`}`:''}
-  <details><summary>Comment la note est calculée</summary><p>Chaque évolution combat tous les ennemis indiqués, en attaque puis en défense, aux heures choisies, une fois en pleine santé et une fois avec 40 % des PV des deux côtés. La note d’attaque et de défense compare la part de PV prise à l’ennemi et la part perdue ; une mort pèse davantage. Les pouvoirs de combat, comme l’initiative ou la magie, sont donc compris dans ces deux notes.</p><p>« Rôle » compte le soin, le commandement, la magie, le ralentissement et les autres besoins d’une armée. « Atouts » ajoute ce que ces calculs ne voient pas : régénération, tirailleur, invisibilité, poison qui dure… Sa valeur est un jugement de ma part, pas une mesure.</p><p>Le prochain niveau compte pour ${Math.round(K.HORIZONS[etat.horizon].part*100)} %, la moyenne des niveaux suivants pour le reste. « Avis » est un texte rédigé, distinct du calcul.</p></details>`;
+   <h4>Au combat</h4><ul>${b.raisons.map(r=>`<li>${r}</li>`).join('')}</ul>${tel?'</details>':''}</section>`).join('')}</div>
+  ${a?`<p class="note"><strong>Le piège :</strong> ${a.piege}</p>`:''}</div>
+  <div data-onglet="comparer">${prises?tableauArbre(et):''}</div>
+  <div data-onglet="choix">  ${c.branches.length>1?`<h2>Ce qui changerait le conseil</h2>${c.bascules.length?`<p>J’ai refait le calcul dans d’autres circonstances. ${U[g.id].nom} ne serait plus premier si :</p><ul>${c.bascules.map(b=>`<li>${b.texte} : ${U[b.gagnant].nom} passe devant${b.ecart<3?', de peu':''}.</li>`).join('')}</ul>`:`<p>J’ai refait le calcul contre chaque faction, de jour, de nuit, pour une campagne courte ou longue, et avec ses rôles déjà couverts : ${U[g.id].nom} reste premier. Ton style de jeu peut quand même justifier l’autre voie.</p>`}`:''}
+  <details><summary>Comment la note est calculée</summary><p>Chaque évolution combat tous les ennemis indiqués, en attaque puis en défense, aux heures choisies, une fois en pleine santé et une fois avec 40 % des PV des deux côtés. La note d’attaque et de défense compare la part de PV prise à l’ennemi et la part perdue ; une mort pèse davantage. Les pouvoirs de combat, comme l’initiative ou la magie, sont donc compris dans ces deux notes.</p><p>« Rôle » compte le soin, le commandement, la magie, le ralentissement et les autres besoins d’une armée. « Atouts » ajoute ce que ces calculs ne voient pas : régénération, tirailleur, invisibilité, poison qui dure… Sa valeur est un jugement de ma part, pas une mesure.</p><p>Le prochain niveau compte pour ${Math.round(K.HORIZONS[etat.horizon].part*100)} %, la moyenne des niveaux suivants pour le reste. « Avis » est un texte rédigé, distinct du calcul.</p></details></div>`;
   if(prises) blocTemps(id);
-  const titres=$$('h2',page);if(titres.length>1){const s=$('.sommaire');s.innerHTML=`<span>Aller à :</span>${titres.map((h,n)=>`<button type="button" data-titre="${n}">${h.textContent.replace(/ \?$/,'').replace(/,.*/,'')}</button>`).join('')}`;
+  if(tel)poserOnglets();
+  const titres=$$('h2',page);if(!tel&&titres.length>1){const s=$('.sommaire');s.innerHTML=`<span>Aller à :</span>${titres.map((h,n)=>`<button type="button" data-titre="${n}">${h.textContent.replace(/ \?$/,'').replace(/,.*/,'')}</button>`).join('')}`;
     $$('button',s).forEach(b=>b.onclick=()=>{const h=titres[b.dataset.titre];h.tabIndex=-1;h.scrollIntoView();h.focus({preventScroll:true});});}
   brancherContexte(()=>evolution(id));
 }
@@ -382,9 +422,21 @@ function reglerPv(c,u){
   feuille.onclose=()=>{feuille.onclose=null;const b=$(`[data-pv=${c}]`);if(b)b.focus({preventScroll:true});};
   scrollTo(0,0);montrer();
 }
-function unites(id,q){
+/* Téléphone : recherche, armée et races d'abord ; une race ouvre sa liste, du plus faible au plus fort. */
+function unitesTel(race,q){
+  const R=RACES.find(x=>x.cle===race),rang=(a,b)=>U[a].niveau-U[b].niveau||U[a].nom.localeCompare(U[b].nom,'fr');
+  if(R){const l=ORDRE.filter(i=>U[i].race===race),niv=[...new Set(l.map(i=>U[i].niveau))].sort();
+    page.innerHTML=`<p><a href="#/unites">Toutes les races</a></p><h1>${R.nom}</h1>${niv.map(n=>`<h2 class="niveau">Niveau ${n}</h2>${grilleRaces(l.filter(i=>U[i].niveau===n).sort(rang).map(i=>tuile('unites/'+lien(i),i,U[i].nom,`${U[i].cout} or, ${U[i].pv} PV`)))}`).join('')}`;return;}
+  page.innerHTML=`<h1>Unités</h1><form id="filtres"><label>Chercher par nom<input name="q" type="search" enterkeyhint="search" autocomplete="off"></label></form><p id="compte" aria-live="polite"></p><div id="resultats"></div>`;
+  const i=$('#filtres input'),voir=()=>{const m=simple(i.value).split(/\s+/).filter(Boolean),l=m.length?ORDRE.filter(u=>m.every(x=>cherche.get(u).includes(x))).sort(rang):[];
+    $('#compte').textContent=!m.length?'':l.length?nombre(l.length,'unité'):'Aucune unité ne correspond. Essaie le nom anglais.';
+    $('#resultats').innerHTML=m.length?grilleRaces(l.map(u=>tuile('unites/'+lien(u),u,U[u].nom,`niveau ${U[u].niveau}`))):`${raccourcis('unites')}<h2>Par race</h2>${grilleRaces(RACES.map(x=>tuile('unites?race='+x.cle,x.modele,x.nom,nombre(x.n,'unité'))))}`;};
+  i.value=q||(history.state&&history.state.q)||'';i.oninput=()=>{history.replaceState({...history.state,q:i.value},'');voir();};$('#filtres').onsubmit=e=>{e.preventDefault();i.blur();};voir();
+}
+function unites(id,q,race){
   if(U[id]) return fiche(id);
-  const f={race:'',niveau:'',...(history.state&&history.state.filtres),...(q?{q}:{})};f.q=f.q||'';
+  if(petit.matches) return unitesTel(race,q);
+  const f={race:race||'',niveau:'',...(history.state&&history.state.filtres),...(q?{q}:{})};f.q=f.q||'';
   page.innerHTML=`<h1>Unités</h1><form class="ligne" id="filtres"><label>Nom<input name="q" type="search" value=""></label><label>Peuple<select name="race"><option value="">Tous</option>${Object.entries(W.races).filter(([k])=>Object.values(U).some(u=>u.race===k)).map(([k,r])=>`<option value="${k}">${r.nom}</option>`).join('')}</select></label><label>Niveau<select name="niveau"><option value="">Tous</option>${[0,1,2,3,4,5].map(n=>`<option>${n}</option>`).join('')}</select></label></form><p id="compte" aria-live="polite"></p><ul class="grille" id="resultats"></ul>`;
   for(const k in f) $(`#filtres [name=${k}]`).value=f[k];
   const sans=t=>t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
@@ -578,7 +630,7 @@ function empiler(){
   });
 }
 new MutationObserver(empiler).observe(page,{childList:true,subtree:true});
-addEventListener('resize',empiler);petit.addEventListener('change',()=>{if(/^#\/combat/.test(location.hash))aller(scrollY);});document.fonts.ready.then(empiler);
+addEventListener('resize',empiler);petit.addEventListener('change',()=>{if(/^#?\/?(combat|evolution|unites|$)/.test(location.hash))aller(scrollY);});document.fonts.ready.then(empiler);
 /* Chaque étape de l'historique garde sa position : le retour arrière te remet où tu étais. */
 let premier=true,cle=null;history.scrollRestoration='manual';
 const places=(()=>{try{return JSON.parse(sessionStorage.getItem('places')||'{}');}catch(e){return {};}})();
@@ -590,7 +642,7 @@ function aller(garde){
   const [chemin,req]=location.hash.replace(/^#\/?/,'').split('?'),[r,...a]=chemin.split('/').map(x=>{try{return decodeURIComponent(x);}catch(e){return x;}});
   $('#nav').innerHTML=NAV.map(([k,n])=>`<a href="#/${k}" ${k===r?'aria-current="page"':''}>${n}</a>`).join('');
   barre(r);if(feuille.open) feuille.close();if(choisir.open) choisir.close();
-  if(r==='unites') unites(a[0],new URLSearchParams(req||'').get('q'));
+  if(r==='unites'){const p=new URLSearchParams(req||'');unites(a[0],p.get('q'),p.get('race'));}
   else if(ROUTES[r]) ROUTES[r](...a);
   else page.innerHTML='<h1>Page introuvable</h1><p>Cette adresse ne mène nulle part. <a href="#/">Revenir à l’accueil</a>.</p>';
   const t=$('h1',page);document.title=(r&&t?t.firstChild.textContent+' – ':'')+'Carnet de stratégie Wesnoth';

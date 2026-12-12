@@ -87,7 +87,7 @@ main:focus-visible,#analyse:focus-visible{outline:0}
 
 /* Comparaison de tout l'arbre */
 h4{font:700 1rem LatoJeu,sans-serif;margin:16px 0 6px}.branche li small{display:block}
-.mieux{background:var(--creux);color:var(--vert);font-weight:700}b.mieux{padding:1px 6px}#page>.defile{margin-bottom:24px}
+.mieux{background:var(--creux);color:var(--vert);font-weight:700}b.mieux{padding:1px 6px}#page>.defile,[data-onglet]>.defile{margin-bottom:24px}
 .arbre-table td,.arbre-table th{padding:7px 14px 7px 10px;min-width:112px}.arbre-table td small{display:block}
 .arbre-table tr>:first-child{position:sticky;left:0;z-index:1;background:var(--fond);min-width:150px;padding-left:0}
 .arbre-table .debut{border-left:3px solid var(--trait)}.arbre-table thead th{color:var(--encre)}.arbre-table thead .hex{margin-bottom:6px}
@@ -153,7 +153,12 @@ progress{width:min(100%,420px);height:14px;accent-color:var(--vert)}
 #feuille::backdrop{background:rgba(10,20,15,.28)}body:has(#feuille[open]){overflow:hidden}#feuille button{min-height:48px}
 .terrains{list-style:none;padding:0;margin:8px 0 0;max-width:none}.terrains button{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:4px 6px;border:0;border-bottom:1px solid var(--trait);border-radius:0;text-align:left}.terrains img{width:50px;height:50px}.terrains strong,.terrains small{display:block;line-height:1.3}.terrains [aria-pressed=true]{background:var(--creux)}
 .regle{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}.regle output{font-size:1.1rem}.regle output b{font-size:2.2rem;font-variant-numeric:tabular-nums}.regle [data-pas]{width:72px;font-size:1.7rem;line-height:1}.regle [data-part]{flex:1;padding:8px 4px}#feuille input[type=range]{width:100%;height:44px;margin:8px 0 0;padding:0;border:0;accent-color:var(--vert)}
-.sous-menu{display:none}
+.sous-menu{display:none}.cache{display:none!important}
+.lien{border:0;background:none;padding:0;color:var(--vert);text-decoration:underline;font:inherit}
+.tuiles,.actions{list-style:none;padding:0;margin:0 0 18px;max-width:none}.tuiles li,.actions li{margin:0!important}.tuiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:2px 8px}
+.tuile,.action{display:flex;align-items:center;gap:8px;min-height:56px;color:var(--encre);text-decoration:none;border-radius:5px}.tuile>span:last-child,.action>span:last-child{min-width:0}.tuile strong,.tuile small,.action strong,.action small{display:block;line-height:1.2}.tuile strong{font-size:.98rem;overflow-wrap:anywhere}.tuile .hex{--t:46px}
+.action{gap:12px;min-height:72px;padding:8px 12px;background:var(--feuille);border:1px solid var(--trait);margin-bottom:8px}.action strong{font:700 1.15rem/1.2 Oldania,serif;margin-bottom:3px}.action small{font-size:.92rem}.images{display:flex;justify-content:center;width:82px;flex:none}.images .hex+.hex{margin-left:-16px}
+.tuile:active,.action:active{background:var(--creux)}
 @media(max-width:700px),(max-width:1000px) and (max-height:480px){
  :root{--bas:calc(58px + env(safe-area-inset-bottom))}
  body{padding-bottom:var(--bas);overflow-wrap:break-word}html{scroll-padding:12px 0 calc(var(--bas) + 12px)}
@@ -165,6 +170,12 @@ progress{width:min(100%,420px);height:14px;accent-color:var(--vert)}
  .barre img{width:28px;height:28px;object-fit:cover}.barre img[src*="bleu/"]{object-fit:none;image-rendering:pixelated}
  .barre [aria-current]{background:none;border-top-color:var(--vert);color:var(--encre);font-weight:700}
  button,.bouton,select,input:not([type=checkbox]):not([type=radio]),footer nav a{min-height:44px}.bouton{display:inline-flex;align-items:center}summary{padding:10px 0}
+ h1{font-size:1.8rem}h2{font-size:1.4rem;margin-top:1.1em}.niveau{font-size:1.1rem;margin:10px 0 2px}
+ .ligne>*{min-width:0;max-width:100%}#page>.champ{margin-bottom:14px}#page>.champ input,#filtres input{width:100%}#filtres{margin-bottom:8px}
+ .onglets{position:sticky;top:0;z-index:6;display:flex;margin:0 -16px 14px;background:var(--feuille);border-block:1px solid var(--trait)}.onglets button{flex:1 1 auto;min-height:46px;padding:0 4px;border:0;border-bottom:3px solid transparent;border-radius:0;background:none;font-size:.96rem;color:var(--doux)}.onglets [aria-current]{border-bottom-color:var(--vert);color:var(--encre);font-weight:700}
+ .lien{min-height:0}[data-onglet]>h2:first-child,#temps>h2,[data-onglet]>.verdict{margin-top:0}.branches{gap:14px;margin:0 0 16px}.branche{padding-top:10px}.branche .hex{--t:60px}.branche .hex img{width:64px;height:64px}.branche header{margin-bottom:6px}.branche .avis{margin:6px 0;padding:10px 12px}
+ /* Fiche : le portrait se range à droite du nom */
+ .fiche{position:relative;display:block}.fiche>aside{position:absolute;top:0;right:0;width:112px}.fiche>aside img{max-height:130px;object-fit:contain;object-position:top}.fiche h1,.fiche h1+p{padding-right:122px}.fiche h1+p{min-height:76px}.fiche .bouton{margin:0 2px 8px 0;padding:8px 10px}.filtres{padding:4px 14px;margin-bottom:12px}
  .sous-menu{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;padding:6px calc(12px + env(safe-area-inset-right)) 6px calc(12px + env(safe-area-inset-left));background:var(--feuille);border-bottom:1px solid var(--trait);scrollbar-width:none}.sous-menu a{flex:none;display:flex;align-items:center;min-height:44px;padding:0 8px;font-size:.96rem}
  /* Combat : le résultat en haut, les réglages sous le pouce, le tout sur un écran */
  main:has(.duel-tel){padding-top:12px}main:has(.duel-tel) h1{font-size:1.35rem;margin:0 0 8px}
@@ -191,7 +202,6 @@ progress{width:min(100%,420px);height:14px;accent-color:var(--vert)}
  .pile td{display:grid;grid-template-columns:8.6em minmax(0,1fr);gap:10px}.pile td::before{content:attr(data-nom);color:var(--doux);font-size:.92rem}.pile td:empty{display:none}
  .ouverture,.fiche{grid-template-columns:minmax(0,1fr)}.hex.grand{max-width:100%}.large{display:none}.etroit{display:inline}.duel{grid-template-columns:minmax(0,1fr)}.mots.pile th:nth-child(n),.mots.pile td:nth-child(n){width:auto}
  .propositions{max-height:44dvh}.propositions [role=option]{min-height:48px}
- .fiche>aside{max-width:170px}
 }
 /* Petit iPhone (SE) : Combat reste sur un seul écran */
 @media(max-width:700px) and (max-height:620px){
