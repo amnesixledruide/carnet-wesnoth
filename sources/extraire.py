@@ -369,6 +369,8 @@ def main():
     for f in ("OldaniaADFStd-Bold.otf", "OldaniaADFStd-Regular.otf", "Lato-Regular.ttf", "Lato-Bold.ttf", "Lato-Italic.ttf"):
         if (JEU / "fonts" / f).exists():
             shutil.copyfile(JEU / "fonts" / f, SITE / "polices" / f)
+    import terrains as cases
+    cases.main()
     import hors_ligne
     hors_ligne.main()
     print(f"Wesnoth {d['version']} : {len(d['unites'])} unités, {len(d['traits'])} traits")

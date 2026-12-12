@@ -199,6 +199,7 @@ function accueilTel(){
   const r=etat.armee.length?K.classer(etat.armee,ctx()).find(m=>!m.fin):null,choix=etat.armee.find(u=>U[u.id].evolutions.length>1),suite=prochaine();
   const action=(vers,images,titre,texte)=>`<li><a class="action" href="#/${vers}"><span class="images">${images}</span><span><strong>${titre}</strong><small>${texte}</small></span></a></li>`;
   return `<h1>Que veux-tu faire ?</h1>${champ('u','Chercher une unité')}<ul class="actions">
+  ${action('partie',etat.partie&&etat.partie.moi.some(u=>U[u.id])?etat.partie.moi.filter(u=>U[u.id]).slice(0,2).map(u=>hex(u.id,'petit')).join(''):hex('Dwarvish Lord','petit'),'Ma partie',etat.partie?`${net(etat.partie.nomScenario)}, tour ${etat.partie.tour}`:'Reprendre une sauvegarde')}
   ${action('combat',hex(duel.a,'petit')+hex(duel.d,'petit','bleu'),'Est-ce que j’attaque ?',`${U[duel.a].nom} contre ${U[duel.d].nom}`)}
   ${action('armee',hex(r?r.id:'Dwarvish Fighter','petit'),'À qui donner l’XP ?',r?`Priorité : ${U[r.id].nom}, ${r.xp} XP sur ${r.xpMax}`:etat.armee.length?'Toutes tes unités sont au maximum':'Commence par ajouter ton armée')}
   ${choix?action('evolution/'+lien(choix.id),hex(choix.id,'petit'),'Quelle évolution choisir ?',`Pour ton unité : ${U[choix.id].nom}`):action('evolution',hex('Spearman','petit'),'Quelle évolution choisir ?','Choisis une race, puis une unité')}
@@ -209,7 +210,7 @@ function accueil(){
   const tel=petit.matches;
   page.innerHTML=`${tel?accueilTel():`<section class="ouverture"><div><h1>Choisis mieux, gagne plus souvent</h1><p>Décris ta situation. Le carnet calcule avec les vrais chiffres du jeu et t’explique pourquoi.</p>
   <form data-form="aller" class="ligne">${champ('u','Chercher une unité')}<button class="principal">Ouvrir</button></form></div>${arbre(id,perso&&c.verdict.type==='net'?[c.verdict.gagnant]:[],'evolution','petit')}</section>
-  <div class="decisions"><a href="#/evolution"><h3>Quelle évolution choisir ?</h3><p>Compare les branches selon ton armée et tes ennemis.</p></a><a href="#/armee"><h3>À qui donner l’XP ?</h3><p>Classe tes unités et trouve leurs cibles.</p></a><a href="#/combat"><h3>Est-ce que j’attaque ?</h3><p>Chances de tuer et de mourir, au pour cent près.</p></a><a href="#/coach"><h3>M’entraîner</h3><p>Décide, donne ta raison, puis compare.</p></a></div>`}
+  <div class="decisions"><a href="#/partie"><h3>Où en est ma partie ?</h3><p>Lis ta sauvegarde : unités, ennemis visibles, meilleures attaques du tour.</p></a><a href="#/evolution"><h3>Quelle évolution choisir ?</h3><p>Compare les branches selon ton armée et tes ennemis.</p></a><a href="#/armee"><h3>À qui donner l’XP ?</h3><p>Classe tes unités et trouve leurs cibles.</p></a><a href="#/combat"><h3>Est-ce que j’attaque ?</h3><p>Chances de tuer et de mourir, au pour cent près.</p></a><a href="#/coach"><h3>M’entraîner</h3><p>Décide, donne ta raison, puis compare.</p></a></div>`}
   <h2>Aide-mémoire</h2><div class="defile"><table><tbody>
   <tr><th scope="row">Jour et nuit</th><td>Loyal : +25 % le jour, −25 % la nuit. Chaotique : l’inverse. Neutre : aucun effet. Liminal : +25 % à l’aube et au crépuscule.</td></tr>
   <tr><th scope="row">XP</th><td>Un combat rapporte le niveau de l’adversaire. Le tuer rapporte ${W.constantes.kill_experience} × son niveau (${W.constantes.kill_experience/2} pour un niveau 0).</td></tr>
@@ -342,7 +343,7 @@ function armee(){
   <p style="margin-top:18px"><small>La priorité pèse ces quatre critères à ${Object.values(K.POIDS_XP).join(', ')} %. Elle ignore ton attachement à une unité et les pertes probables du prochain combat : à toi d’en juger.</small></p>`:'<p>Ton armée est vide. Ajoute une première unité ci-dessus ; elle restera enregistrée dans ce navigateur.</p>'}`;
   $('[data-form=membre]').onsubmit=e=>{e.preventDefault();const f=e.target,i=trouver(f.u.value);if(!i){f.u.setCustomValidity('Choisis une unité dans la liste.');f.u.reportValidity();f.u.oninput=()=>f.u.setCustomValidity('');return;}
    etat.armee.push({id:i,xp:+f.xp.value||0,...(+f.max.value?{xpMax:+f.max.value}:{}),...(+f.pv.value?{pv:+f.pv.value}:{})});garder();armee();$('[name=u]').focus();};
-  $$('[data-combattre]').forEach(b=>b.onclick=()=>{const m=etat.armee[b.dataset.combattre];Object.assign(duel,{a:m.id,pa:m.pv||'',arme:null});garder();location.hash='#/combat';});
+  $$('[data-combattre]').forEach(b=>b.onclick=()=>{const m=etat.armee[b.dataset.combattre];Object.assign(duel,{a:m.id,pa:m.pv||'',tra:m.traits||[],arme:null});garder();location.hash='#/combat';});
   // différé : la tabulation vers le champ suivant se termine avant de refaire la page
   $$('[data-suivi]').forEach(s=>s.onchange=()=>{const [i,c]=s.dataset.suivi.split('-'),m=etat.armee[i],v=Math.floor(+s.value||0),max=C.creer(U[m.id],{traits:m.traits}).pvMax;
     if(c==='xp') m.xp=Math.max(0,v); else if(v>0&&!(c==='pv'&&v>=max)) m[c]=v; else delete m[c];
@@ -378,14 +379,16 @@ function detailCoups(A,D,l,o){
   <h3>3. Les issues possibles</h3><div class="duel"><div><h4>PV restants : ${A.nom}</h4>${issues('pvA')}</div><div><h4>PV restants : ${D.nom}</h4>${issues('pvD')}</div></div>`;
   $$('[data-arme]').forEach(b=>b.onclick=()=>{duel.arme=b.dataset.arme;garder();detailCoups(A,D,l,o);$('[data-arme][aria-pressed=true]').focus({preventScroll:true});});
 }
+/* Traits connus seulement pour une unité importée ou enregistrée avec eux. */
+const desTraits=(l,b)=>l&&l.length?`<${b} class="traits">${l.map(x=>W.traits[x].nom).join(', ')}</${b}>`:'';
 function combat(a,d){
-  if(U[a]&&a!==duel.a) {duel.a=a;duel.pa='';duel.arme=null;} if(U[d]&&d!==duel.d){duel.d=d;duel.pd='';}
+  if(U[a]&&a!==duel.a) {duel.a=a;duel.pa='';duel.tra=[];duel.arme=null;} if(U[d]&&d!==duel.d){duel.d=d;duel.pd='';duel.trd=[];duel.cmdd=0;}
   garder();
-  const h=W.heures.find(x=>x.id===duel.h),A=C.creer(U[duel.a],{terrain:duel.ta,pv:+duel.pa||undefined,commandement:duel.cmd?25:0}),D=C.creer(U[duel.d],{terrain:duel.td,pv:+duel.pd||undefined,ralenti:duel.len}),o={bonusHeure:h.bonus,dos:duel.dos};
+  const h=W.heures.find(x=>x.id===duel.h),A=C.creer(U[duel.a],{terrain:duel.ta,pv:+duel.pa||undefined,commandement:duel.cmd===true?25:+duel.cmd||0,traits:duel.tra}),D=C.creer(U[duel.d],{terrain:duel.td,pv:+duel.pd||undefined,ralenti:duel.len,traits:duel.trd,commandement:duel.cmdd||0}),o={bonusHeure:h.bonus,dos:duel.dos};
   const l=A.attaques.map(w=>C.combat(A,D,{...o,arme:w})).sort((x,y)=>C.interet(y)-C.interet(x)),r=l[0];
-  const camp=(c,t,id,u,te,pv)=>`<section class="camp ${c==='d'?'eux':''}"><div class="tete">${hex(id,'',c==='d'?'bleu':'rouge')}<div><h2>${t}</h2><small>${u.nom}, ${W.alignements[u.align]}</small></div></div><div class="ligne">${champ(c,'Unité',id,c==='d'?'bleu':'rouge')}${champTerrain('Terrain',`name="t${c}"`,te,{def:u.def,dep:U[id].dep})}<label>PV<input type="number" name="p${c}" min="1" max="${u.pvMax}" value="${pv}" placeholder="${u.pvMax}"></label></div><small>Défense ici : ${u.def[te]} %</small></section>`;
+  const camp=(c,t,id,u,te,pv)=>`<section class="camp ${c==='d'?'eux':''}"><div class="tete">${hex(id,'',c==='d'?'bleu':'rouge')}<div><h2>${t}</h2><small>${u.nom}, ${W.alignements[u.align]}</small>${desTraits(duel['tr'+c],'small')}</div></div><div class="ligne">${champ(c,'Unité',id,c==='d'?'bleu':'rouge')}${champTerrain('Terrain',`name="t${c}"`,te,{def:u.def,dep:U[id].dep})}<label>PV<input type="number" name="p${c}" min="1" max="${u.pvMax}" value="${pv}" placeholder="${u.pvMax}"></label></div><small>Défense ici : ${u.def[te]} %</small></section>`;
   /* Téléphone : deux fiches face à face, chaque valeur est un bouton. */
-  const fiche=(c,t,id,u,te,pv)=>`<section class="camp ${c==='d'?'eux':''}"><input type="hidden" name="${c}" data-unite="${c==='d'?'bleu':'rouge'}" data-titre="${t}" value="${etiquette(id)}"><button type="button" class="qui-combat" data-choisir="${c}" aria-label="${t} : ${u.nom}. Changer">${hex(id,'',c==='d'?'bleu':'rouge')}<strong>${u.nom}</strong></button>${champTerrain(t+' : terrain',`name="t${c}"`,te,{def:u.def,dep:U[id].dep},true)}<button type="button" class="pv" data-pv="${c}"><span>PV</span><b>${pv||u.pvMax}</b> sur ${u.pvMax}</button></section>`;
+  const fiche=(c,t,id,u,te,pv)=>`<section class="camp ${c==='d'?'eux':''}"><input type="hidden" name="${c}" data-unite="${c==='d'?'bleu':'rouge'}" data-titre="${t}" value="${etiquette(id)}"><button type="button" class="qui-combat" data-choisir="${c}" aria-label="${t} : ${u.nom}. Changer">${hex(id,'',c==='d'?'bleu':'rouge')}<strong>${u.nom}</strong>${desTraits(duel['tr'+c],'small')}</button>${champTerrain(t+' : terrain',`name="t${c}"`,te,{def:u.def,dep:U[id].dep},true)}<button type="button" class="pv" data-pv="${c}"><span>PV</span><b>${pv||u.pvMax}</b> sur ${u.pvMax}</button></section>`;
   let avis='Cette unité n’a aucune attaque.';
   if(r){const v=C.interet(r);avis=v>.25?'Attaque : l’échange t’est nettement favorable.':v>.05?'Attaque plutôt favorable.':v>-.05?'Échange équilibré : attaque seulement si un autre allié peut conclure.':'Évite : tu risques d’y perdre plus que l’ennemi.';}
   const lim=r?C.limites(A,D,r.arme,r.riposte):[];
@@ -397,18 +400,18 @@ function combat(a,d){
   <form id="duel" class="duel-tel"><div class="duel">${fiche('a','Ton unité',duel.a,A,duel.ta,duel.pa)}${fiche('d','L’ennemi',duel.d,D,duel.td,duel.pd)}</div>${barreHeures}<div class="options">${option('cmd','Chef à côté')}${option('dos','Allié derrière')}${option('len','Ralenti')}</div></form>
   `:`${aide}<form id="duel"><div class="duel">${camp('a','Ton unité',duel.a,A,duel.ta,duel.pa)}${camp('d','L’ennemi',duel.d,D,duel.td,duel.pd)}</div>
   <fieldset class="heures"><legend>Heure</legend>${W.heures.map(x=>`<label><input type="radio" name="h" value="${x.id}" ${x.id===duel.h?'checked':''}><img src="images/${x.img}" alt="">${x.nom}</label>`).join('')}</fieldset>
-  <div class="ligne"><label><input type="checkbox" name="cmd" ${duel.cmd?'checked':''}> Un chef à côté (+25 %)</label><label><input type="checkbox" name="dos" ${duel.dos?'checked':''}> Un allié derrière l’ennemi</label><label><input type="checkbox" name="len" ${duel.len?'checked':''}> Ennemi déjà ralenti</label></div></form>
+  <div class="ligne"><label><input type="checkbox" name="cmd" ${duel.cmd?'checked':''}> Un chef à côté (+${+duel.cmd>1?duel.cmd:25} %)</label><label><input type="checkbox" name="dos" ${duel.dos?'checked':''}> Un allié derrière l’ennemi</label><label><input type="checkbox" name="len" ${duel.len?'checked':''}> Ennemi déjà ralenti</label>${duel.cmdd?`<span>Un chef ennemi l’aide : +${duel.cmdd} %</span>`:''}</div></form>
   <div class="verdict ancre" aria-live="polite"><p><strong>${avis}</strong></p>${r?`<p>Meilleure arme : ${r.arme.nom}. Tu tues dans ${pc(r.tue)} des cas et tu meurs dans ${pc(r.mort)}.</p>`:''}</div>
 `}${r?`${tel?'':jauge('Tuer l’ennemi',r.tue*100,'moi',pc(r.tue))+jauge('Mourir',r.mort*100,'eux',pc(r.mort))}
   ${tel?(r.premier==='defenseur'?'<p>Grâce à l’initiative, l’ennemi frappe en premier.</p>':''):`<p style="margin-top:16px">En moyenne, il te reste ${r.pvMoyenAttaquant.toFixed(1).replace('.',',')} PV sur ${A.pvMax}, et ${r.pvMoyenDefenseur.toFixed(1).replace('.',',')} sur ${D.pvMax} à l’ennemi. ${r.premier==='defenseur'?'Grâce à l’initiative, l’ennemi frappe en premier.':''}</p>`}
   <h2>Toutes tes armes</h2><div class="defile"><table><thead><tr><th scope="col">Arme</th><th scope="col">Tes coups</th><th scope="col">Sa riposte</th><th scope="col">Tuer</th><th scope="col">Mourir</th></tr></thead><tbody>${l.map(x=>`<tr><th scope="row">${maj(x.arme.nom)}<small>${[portee(x.arme.portee),W.types[x.arme.type],sp(x.arme)].filter(Boolean).join(', ')}</small></th><td>${x.nombre} × ${x.degats} à ${pc(x.chance)}</td><td>${x.riposte?`${x.nombreRiposte} × ${x.degatsRiposte} à ${pc(x.chanceRiposte)}`:'aucune'}</td><td>${pc(x.tue)}</td><td>${pc(x.mort)}</td></tr>`).join('')}</tbody></table></div>
   ${tel?`<details class="reglages" id="plier" ${duel.plie===false?'open':''}><summary>Voir le détail des coups</summary><div id="detail"></div></details>`:'<div id="detail"></div>'}
-  ${lim.map(t=>`<p class="note">${t}</p>`).join('')}<p><small>Probabilités exactes, sans les traits. Le choix de l’arme de riposte est une approximation de celui du jeu. Le conseil ne voit pas la suite du tour : regarde aussi où ton unité se retrouve.</small></p>`:''}${tel?`<h2>Ma campagne</h2>${aide}`:''}`;
+  ${lim.map(t=>`<p class="note">${t}</p>`).join('')}<p><small>Probabilités exactes, ${[duel.tra,duel.trd].some(x=>x&&x.length)?'avec les traits affichés':'sans les traits'}. Le choix de l’arme de riposte est une approximation de celui du jeu. Le conseil ne voit pas la suite du tour : regarde aussi où ton unité se retrouve.</small></p>`:''}${tel?`<h2>Ma campagne</h2>${aide}`:''}`;
   if(r) detailCoups(A,D,l,o);
   if($('#plier'))$('#plier').ontoggle=e=>{duel.plie=!e.target.open;garder();};
   $$('[data-pv]').forEach(b=>b.onclick=()=>reglerPv(b.dataset.pv,b.dataset.pv==='a'?A:D));
   const f=$('#duel'); f.onsubmit=e=>e.preventDefault();
-  f.onchange=e=>{const n=e.target.name,v=e.target;if(n==='a'||n==='d'){const i=trouver(v.value);if(!i){v.setCustomValidity('Choisis une unité dans la liste.');v.reportValidity();v.oninput=()=>v.setCustomValidity('');return;}const m=n==='a'&&v.dataset.membre!==''&&etat.armee[v.dataset.membre];duel[n]=i;duel['p'+n]=m&&m.pv||'';duel.arme=null;}
+  f.onchange=e=>{const n=e.target.name,v=e.target;if(n==='a'||n==='d'){const i=trouver(v.value);if(!i){v.setCustomValidity('Choisis une unité dans la liste.');v.reportValidity();v.oninput=()=>v.setCustomValidity('');return;}const m=n==='a'&&v.dataset.membre!==''&&etat.armee[v.dataset.membre];duel[n]=i;duel['p'+n]=m&&m.pv||'';duel['tr'+n]=m&&m.traits||[];if(n==='d')duel.cmdd=0;duel.arme=null;}
    else if(v.type==='checkbox') duel[n]=v.checked; else duel[n]=v.value;
    history.replaceState(history.state,'',`#/combat/${lien(duel.a)}/${lien(duel.d)}`);combat();const s=v.type==='radio'?`[name=h][value=${v.value}]`:`[name=${n}]`;viser(s);};
 }
@@ -580,6 +583,156 @@ function aPropos(){
   $$('[data-auteur]').forEach(d=>d.ontoggle=()=>{if(d.open&&d.children.length===1)d.insertAdjacentHTML('beforeend',`<ul>${gens[d.dataset.auteur][1].map(c=>`<li>${c.fichier.replace(/\//g,'/<wbr>')} <small>${c.licence}</small></li>`).join('')}</ul>`);});
 }
 
+/* ---------- ma partie ---------- */
+const net=x=>String(x).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'); // noms venus du fichier
+async function decompresser(octets){
+  if(octets[0]!==0x1f||octets[1]!==0x8b) return new TextDecoder().decode(octets);
+  if(!window.DecompressionStream) throw new Error('Ce navigateur est trop ancien pour lire une sauvegarde.');
+  return new Response(new Blob([octets]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+}
+async function importer(octets,nom,date){
+  const z=$('#message');
+  try{
+    let texte;try{texte=await decompresser(octets);}catch(e){throw new Error(/ancien/.test(e.message)?e.message:'Ce fichier est abîmé ou n’est pas une sauvegarde de Wesnoth.');}
+    etat.partie={...Partie.extraire(texte),fichier:nom,date};garder();partie();scrollTo(0,0);
+  }catch(e){if(z)z.innerHTML=`<p class="note">${net(e.message)}</p>`;}
+}
+/* Le site ouvert depuis le PC peut lire la copie préparée par outils/partie.py, rangée hors du site. */
+function reprendre(){
+  delete window.SAUVEGARDE;const s=document.createElement('script');s.src='../partie/derniere.js?'+Date.now();
+  s.onload=()=>{s.remove();const d=window.SAUVEGARDE;if(d)importer(Uint8Array.from(atob(d.gz),c=>c.charCodeAt(0)),d.nom,d.date);};
+  s.onerror=()=>{s.remove();$('#message').innerHTML='<div class="note"><p>Aucune sauvegarde n’est prête. Dans un terminal ouvert dans le dossier du carnet, lance :</p><p><code>python3 outils/partie.py --suivre</code></p><p>Laisse-le ouvert pendant que tu joues : chaque nouvelle sauvegarde sera prête à relire. Reviens ensuite ici et recommence.</p></div>';};
+  document.head.append(s);
+}
+const local=location.protocol==='file:',SITE='https://amnesixledruide.github.io/carnet-wesnoth/';
+/* ---------- passer la partie du PC au téléphone ---------- */
+const surIcone=()=>matchMedia('(display-mode: standalone)').matches||!!navigator.standalone;
+async function montrerCode(){
+  const z=$('#pont');if(z.innerHTML){z.innerHTML='';$('#passer').setAttribute('aria-expanded','false');return;}
+  $('#passer').setAttribute('aria-expanded','true');z.innerHTML='<p>Préparation du code…</p>';
+  let q=null;try{q=await Passage.code(etat.partie,SITE);}catch(e){}
+  if(!z.isConnected)return;
+  if(!q){z.innerHTML='<p class="note">Cette partie est trop grosse pour un QR code, même allégée.</p>';return;}
+  z.innerHTML=`<div class="pont"><div class="code-qr">${QR.svg(q,'QR code de ta partie')}</div><div><h2>Passer la partie sur l’iPhone</h2><ol class="plan"><li>Ouvre l’appareil photo de l’iPhone et vise le code en entier.</li><li>Touche le lien qui apparaît : la partie s’ouvre dans Safari.</li><li>Tu utilises l’icône du carnet ? Dans Safari, touche « Copier pour l’icône du carnet ». Ouvre ensuite l’icône, va dans Ma partie et touche « Coller ma partie ».</li></ol>
+  ${['','<p class="note">Partie allégée pour que le code reste lisible : les noms de tes unités et le rappel ne passent pas.</p>','<p class="note">Partie très allégée : sans la carte, le classement des attaques ne sera pas disponible sur l’iPhone.</p>'][q.niveau]}
+  <p><small>La partie est écrite dans le code lui-même, elle n’est pas envoyée au site. Qui scanne ce code voit ta partie, et rien d’autre. Si le code est dur à lire, agrandis la page ou augmente la luminosité de l’écran.</small></p></div></div>`;
+  z.scrollIntoView({block:'nearest'});
+}
+/* Arrivée par le lien du QR code. Le code quitte aussitôt la barre d'adresse. */
+async function ouvrirCode(chiffres){
+  try{etat.partie=await Passage.deballer(chiffres);toutVoir=false;garder();location.hash==='#/partie'?aller(0):location.replace('#/partie');$('#message').innerHTML='<p class="note recu">Partie reçue.</p>';return true;}
+  catch(e){const m=$('#message');if(m)m.innerHTML=`<p class="note">${net(e.message)}</p>`;return false;}
+}
+function recevoir(c){history.replaceState(history.state,'','#/partie');partie();ouvrirCode(c||'');}
+async function coller(){
+  let t='';try{t=await navigator.clipboard.readText();}catch(e){$('#message').innerHTML='<p class="note">Le carnet n’a pas pu lire ce que tu as copié. Touche de nouveau « Coller ma partie », puis « Coller » dans la bulle qui apparaît.</p>';return;}
+  const m=t.trim().match(/(\d{20,})$/);
+  if(m)ouvrirCode(m[1]);else $('#message').innerHTML='<p class="note">Aucune partie copiée. Scanne d’abord le code avec l’appareil photo, puis touche « Copier pour l’icône du carnet » dans Safari.</p>';
+}
+const choixSauvegarde=()=>`<div class="ligne">${local?`<button type="button" class="principal" id="reprendre">${etat.partie?'Relire ma dernière sauvegarde':'Reprendre ma dernière sauvegarde'}</button>`:''}<label class="bouton fichier">${etat.partie?'Ouvrir une autre sauvegarde':'Choisir une sauvegarde'}<input type="file" id="fichier"></label>${etat.partie&&!tactile.matches?'<button type="button" id="passer" aria-expanded="false">Passer sur l’iPhone</button>':''}${!local&&tactile.matches?`<button type="button" id="coller" class="principal">Coller ma partie</button>${etat.partie&&!surIcone()?'<button type="button" id="copier" disabled>Copier pour l’icône du carnet</button>':''}`:''}</div><div id="message" role="status"></div><div id="pont"></div>`;
+function brancherSauvegarde(){
+  if($('#reprendre'))$('#reprendre').onclick=reprendre;
+  if($('#passer'))$('#passer').onclick=montrerCode;
+  if($('#coller'))$('#coller').onclick=coller;
+  const c=$('#copier');
+  // le texte est prêt avant le toucher : Safari refuse une copie trop tardive
+  if(c)Passage.emballer(etat.partie).then(t=>{c.disabled=false;c.onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(t);}catch(e){ok=false;}$('#message').innerHTML=`<p class="note">${ok?'Copié. Ouvre le carnet avec son icône, va dans Ma partie, puis touche « Coller ma partie ».':'La copie a été refusée par le navigateur. Tu peux continuer ici, dans Safari.'}</p>`;};}).catch(()=>{});
+  $('#fichier').onchange=async e=>{const f=e.target.files[0];if(f)importer(new Uint8Array(await f.arrayBuffer()),f.name.replace(/\.gz$/,''),f.lastModified);};
+}
+const HEURE_PROCHE=h=>h?(W.heures.find(x=>x.id===h.id)||W.heures.find(x=>x.bonus===h.bonus)||W.heures[0]):W.heures[0];
+/* Une unité de la sauvegarde, prête pour le moteur de combat, sur la case où elle se trouve. */
+const enJeu=u=>{const b=U[u.id],t=(u.case&&Partie.terrainPour(b,u.case))||'flat';return C.creer(b,{traits:u.traits,pv:u.pv,terrain:t,ralenti:u.ralenti});};
+function estimer(p,a,d){const s=Tour.situation(p,a,d,a.x,a.y);return C.combat(s.A,s.D,s.o);}
+function versCombat(a,d,x=a.x,y=a.y){
+  const p=etat.partie,s=Tour.situation(p,a,d,x,y),plein=(u,i)=>u.pv>=i.pvMax;
+  Object.assign(duel,{a:a.id,d:d.id,ta:s.A.terrain,td:s.D.terrain,pa:plein(a,s.A)?'':a.pv,pd:plein(d,s.D)?'':d.pv,tra:a.traits,trd:d.traits,h:HEURE_PROCHE(p.heure).id,cmd:s.chef||false,cmdd:s.chefEnnemi,dos:s.dos,len:!!d.ralenti,arme:null});garder();location.hash='#/combat';
+}
+/* ---------- les attaques du tour ---------- */
+const COTES=['au nord','au nord-est','au sud-est','au sud','au sud-ouest','au nord-ouest'];
+const nomPartie=u=>U[u.id].nom+(u.nom?` <small>${net(u.nom)}</small>`:'');
+const ouCase=a=>{const i=Tour.voisines(a.e.x,a.e.y).findIndex(([x,y])=>x===a.x&&y===a.y);return `${a.bouge?`Va en ${a.x},${a.y}`:`Reste en ${a.x},${a.y}`}, ${COTES[i]} de la cible (${terrains[a.s.A.terrain].toLowerCase()}, défense ${a.s.A.def[a.s.A.terrain]} %)`;};
+const avisNote=n=>n>=.25?['Bonne attaque','bon']:n>=0?['Échange correct','moyen']:['À éviter','mauvais'];
+function ligneAttaque(a,n,rang){
+  const [avis,c]=avisNote(a.note);
+  return `<li class="attaque ${c}"><div class="qui-quoi">${rang?`<b class="rang-attaque">${rang}</b>`:''}${hex(a.u.id,'mini')}<strong>${nomPartie(a.u)}</strong><span>attaque</span>${hex(a.e.id,'mini','bleu')}<strong>${U[a.e.id].nom} <small>${a.e.pv} PV</small></strong><em>${avis}</em></div>
+  <p>${ouCase(a)}. Arme : ${a.r.arme.nom}.</p><p class="chances"><span><b class="tue">${pc(a.r.tue)}</b> le tuer</span><span><b class="meurt">${pc(a.r.mort)}</b> mourir</span><span><b>${Math.round(a.r.degatsMoyensInfliges)}</b> PV pris</span><span><b>${Math.round(a.r.degatsMoyensSubis)}</b> PV perdus</span></p>
+  ${a.pour.length||a.contre.length?`<ul class="raisons">${a.pour.map(x=>`<li>${x}</li>`).join('')}${a.contre.map(x=>`<li class="contre">${x}</li>`).join('')}</ul>`:''}${a.autres&&a.autres.length?`<p><small>Ses autres cibles possibles : ${a.autres.map(b=>`${U[b.e.id].nom} (${b.e.pv} PV, ${avisNote(b.note)[0].toLowerCase()})`).join(', ')}.</small></p>`:''}<button type="button" data-voir="${n}">Ouvrir dans Combat</button></li>`;
+}
+function lignePlan(q){
+  const chef=q.etapes.find(a=>a.u.chef);
+  return `<li class="attaque"><div class="qui-quoi">${hex(q.e.id,'mini','bleu')}<strong>${U[q.e.id].nom} <small>${q.e.pv} PV</small></strong></div><p><b class="tue">${pc(q.tue)}</b> de le tuer à ${q.etapes.length===2?'deux':'trois'}, contre ${pc(q.seul)} au mieux avec une seule unité.</p>
+  <ol>${q.etapes.map(a=>`<li><strong>${nomPartie(a.u)}</strong> : ${ouCase(a).replace(/^./,c=>c.toLowerCase())}, ${a.arme.nom}. <small>Cible morte à ce stade : ${pc(a.tueCumule)}. Risque pour elle : ${pc(a.mortIci)}.</small></li>`).join('')}</ol>${chef?'<p class="contre">Ton chef participe : sa mort ferait souvent perdre le scénario.</p>':''}</li>`;
+}
+/* Ce que vaut le choix du joueur, comparé au classement. */
+function comparer(l,i){
+  const a=l[i],m=l[0];if(!i)return `<strong>C’est aussi la première du classement.</strong> ${a.pour.join(' ')}`;
+  if(m.note-a.note<.05)return `<strong>Très bon choix, numéro ${i+1} sur les ${l.length} attaques possibles.</strong> L’écart avec la première est trop faible pour compter : ta lecture du terrain peut trancher.`;
+  const d=[];
+  if(m.r.tue-a.r.tue>.05)d.push(`elle tue plus souvent (${pc(m.r.tue)} contre ${pc(a.r.tue)})`);
+  if(a.r.mort-m.r.mort>.03)d.push(`elle risque moins de te coûter l’unité (${pc(m.r.mort)} contre ${pc(a.r.mort)})`);
+  if(a.r.partSubie-m.r.partSubie>.05)d.push('elle te coûte moins de PV');
+  if(m.r.partInfligee-a.r.partInfligee>.05)d.push('elle enlève une plus grande part de vie à la cible');
+  if(a.menaces-m.menaces>=1)d.push(`elle t’expose à moins d’ennemis ensuite (${m.menaces} contre ${a.menaces})`);
+  return `<strong>Ton choix est numéro ${i+1} sur les ${l.length} attaques possibles.</strong> ${d.length?`La première, ${U[m.u.id].nom} contre ${U[m.e.id].nom}, est mieux notée : ${d.length>1?d.slice(0,-1).join(', ')+' et '+d.at(-1):d[0]}.`:'La première gagne sur un ensemble de petits écarts.'} ${a.contre.join(' ')}`;
+}
+let toutVoir=false;
+function attaquesDuTour(p){
+  const z=$('#attaques');if(!z)return;
+  if(!p.carte){z.innerHTML='<p class="note">Cette partie a été lue avant l’arrivée du classement. Relis ta sauvegarde pour voir les attaques possibles.</p>';return;}
+  const l=Tour.attaques(p);
+  if(!l.length){z.innerHTML='<p>Aucune de tes unités ne peut atteindre un ennemi visible ce tour-ci.</p>';return;}
+  const poser=()=>{garder();attaquesDuTour(p);},c=p.choix||{};
+  if(!c.vu){
+    const us=p.moi.map((u,i)=>({u,i})).filter(o=>l.some(a=>a.u===o.u)),cibles=c.u===undefined?[]:l.filter(a=>a.u===p.moi[c.u]).sort((a,b)=>p.ennemis.indexOf(a.e)-p.ennemis.indexOf(b.e));
+    z.innerHTML=`<p>Choisis d’abord la tienne, puis compare avec le classement. ${nombre(l.length,'attaque')} possible${l.length>1?'s':''}.</p><h3>Qui attaque ?</h3><ul class="cibles">${us.map(({u,i})=>`<li><button type="button" class="cible" data-qui="${i}" aria-pressed="${c.u===i}">${hex(u.id,'mini')}<span><strong>${nomPartie(u)}</strong><small>${u.pv} PV${u.chef?', chef':''}</small></span></button></li>`).join('')}</ul>
+    ${cibles.length?`<h3 id="contre-qui">Contre qui ?</h3><ul class="cibles">${cibles.map(a=>`<li><button type="button" class="cible" data-contre="${l.indexOf(a)}">${hex(a.e.id,'mini','bleu')}<span><strong>${U[a.e.id].nom}</strong><small>${a.e.pv} PV, en ${a.e.x},${a.e.y}</small></span></button></li>`).join('')}</ul>`:''}<p class="ligne"><button type="button" id="voir-direct">Voir directement le classement</button></p>`;
+    $$('[data-qui]',z).forEach(b=>b.onclick=()=>{p.choix={u:+b.dataset.qui};poser();$(`[data-qui="${b.dataset.qui}"]`).focus({preventScroll:true});$('#contre-qui').scrollIntoView({block:'nearest'});});
+    $$('[data-contre]',z).forEach(b=>b.onclick=()=>{p.choix={...p.choix,e:p.ennemis.indexOf(l[+b.dataset.contre].e),vu:true};poser();$('#h-attaques').scrollIntoView();});
+    $('#voir-direct').onclick=()=>{p.choix={vu:true};poser();$('#h-attaques').scrollIntoView();};return;
+  }
+  const i=c.e===undefined?-1:l.findIndex(a=>a.u===p.moi[c.u]&&a.e===p.ennemis[c.e]),q=Tour.plans(l).slice(0,3);
+  const rang=a=>l.findIndex(b=>b.u===a.u&&b.e===a.e),montrees=toutVoir?l:Tour.parUnite(l).filter(a=>a.note>=0).slice(0,5),dangers=toutVoir?[]:l.filter(a=>a.note<-.2).slice(-2).reverse();
+  z.innerHTML=`${i>=0?`<div class="verdict" role="status"><p>Ton choix : ${U[l[i].u.id].nom} contre ${U[l[i].e.id].nom}.</p><p>${comparer(l,i)}</p></div>`:''}
+  ${montrees.length?`<p>${toutVoir?'Toutes les attaques possibles, de la mieux notée à la moins bonne. Une unité n’attaque qu’une fois par tour.':'La meilleure attaque de chaque unité, de la mieux notée à la moins bonne.'}</p><ol class="attaques">${montrees.map((a,n)=>ligneAttaque(a,rang(a),n+1)).join('')}</ol>`:'<p class="verdict"><strong>Aucune attaque ne vaut vraiment le coup.</strong> Tenir une bonne position ou te replier est sans doute préférable.</p>'}
+  ${dangers.length?`<h3>À éviter</h3><ul class="attaques">${dangers.map(a=>ligneAttaque(a,l.indexOf(a))).join('')}</ul>`:''}
+  ${q.length?`<h3>À plusieurs sur la même cible</h3><p>Attaque dans cet ordre. Si la cible meurt avant la fin, garde les suivantes pour autre chose. Une même unité peut figurer dans deux plans : à toi de choisir lequel.</p><ul class="attaques">${q.map(lignePlan).join('')}</ul>`:''}
+  <p class="ligne">${l.length>montrees.length||toutVoir?`<button type="button" id="tout-voir">${toutVoir?'Réduire la liste':`Voir les ${l.length} attaques possibles`}</button>`:''}<button type="button" id="rechoisir">Choisir moi-même d’abord</button></p>
+  <details><summary>Comment c’est classé, et ce que ça ignore</summary><p>Les chances de tuer et de mourir sont calculées exactement. Le classement, lui, est un jugement : part de vie prise moins part de vie perdue, bonus si tu tues ou montes de niveau, malus si tu risques de perdre l’unité (bien plus pour ton chef) ou si plusieurs ennemis visibles peuvent ensuite l’atteindre.</p><p>Il ne connaît ni l’objectif du scénario, ni ton intention de tenir un passage, ni les ennemis cachés. Il ne prévoit pas non plus ce que tu fais entre deux attaques : après chaque combat, la situation change.</p></details>`;
+  $$('[data-voir]',z).forEach(b=>b.onclick=()=>{const a=l[+b.dataset.voir];versCombat(a.u,a.e,a.x,a.y);});
+  if($('#tout-voir'))$('#tout-voir').onclick=()=>{toutVoir=!toutVoir;attaquesDuTour(p);};
+  $('#rechoisir').onclick=()=>{p.choix={};toutVoir=false;poser();$('#h-attaques').scrollIntoView();};
+}
+function partie(){
+  const p=etat.partie;
+  if(!p){page.innerHTML=`<h1>Ma partie</h1><p>Le carnet lit ta sauvegarde pour retrouver tes unités, leurs PV, leur XP et les ennemis que tu vois. Il ne la modifie pas et ne l’envoie nulle part.</p>${tactile.matches?'<p>Ta sauvegarde est sur le PC ? Ouvre-y Ma partie, choisis « Passer sur l’iPhone », puis scanne le code avec l’appareil photo.</p>':''}${choixSauvegarde()}<p><small>Seul ce que tu as découvert est montré : ni les ennemis sous le voile ou le brouillard, ni ceux qui sont invisibles.</small></p>`;brancherSauvegarde();return;}
+  const h=HEURE_PROCHE(p.heure),bonus=p.heure?p.heure.bonus:0,connu=u=>!!U[u.id],nomT=u=>{const t=connu(u)&&u.case&&Partie.terrainPour(U[u.id],u.case);return t?`${terrains[t].toLowerCase()}, défense ${U[u.id].def[t]} %`:'terrain inconnu';};
+  const max=u=>connu(u)?C.creer(U[u.id],{traits:u.traits}):null,pvMax=u=>u.pvMax||(max(u)||{}).pvMax||u.pv,xpMax=u=>u.xpMax||(max(u)||{}).xpMax||0;
+  const nomU=u=>connu(u)?U[u.id].nom:net(u.id),etats=u=>[u.chef&&'chef',u.poison&&'empoisonnement',u.ralenti&&'ralentissement'].filter(Boolean);
+  const pres=u=>p.ennemis.map((e,i)=>({e,i,d:Partie.distance(u,e)})).sort((x,y)=>x.d-y.d);
+  const lignes=p.moi.map((u,i)=>({u,i,l:pres(u)})).sort((x,y)=>y.l.filter(z=>z.d===1).length-x.l.filter(z=>z.d===1).length||(x.l[0]?x.l[0].d:99)-(y.l[0]?y.l[0].d:99));
+  const contre=(u,i,z)=>{const ok=connu(u)&&connu(z.e),s=ok&&z.d===1&&p.carte&&U[u.id].attaques.length?estimer(p,u,z.e):null;
+    return `<li><button type="button" class="cible" data-duel="${i}-${z.i}" ${ok&&p.carte&&U[u.id].attaques.length?'':'disabled'}>${hex(z.e.id,'mini','bleu')}<span><strong>${nomU(z.e)}</strong><small>${z.e.pv} PV, ${z.d===1?'au contact':`à ${z.d} cases`}</small></span>${s?`<span class="estime"><b class="tue">${pc(s.tue)}</b> le tuer<br><b class="meurt">${pc(s.mort)}</b> mourir</span>`:''}</button></li>`;};
+  const carte=({u,i,l})=>{const proches=l.filter(z=>z.d===1),voir=proches.length?proches:l.slice(0,2),pm=pvMax(u),xm=xpMax(u);
+    return `<section class="soldat">${hex(connu(u)?u.id:'Dwarvish Fighter','petit')}<div><h3>${nomU(u)}${u.nom?` <small>${net(u.nom)}</small>`:''}</h3><p><small>${[...u.traits.map(x=>W.traits[x].nom),...etats(u)].join(', ')||'aucun trait'} ; ${nomT(u)}</small></p>${jauge('PV',u.pv/pm*100,u.pv/pm<.35?'moi':'',`${u.pv}/${pm}`)}${xm?jauge('XP',u.xp/xm*100,'',`${u.xp}/${xm}`):''}${voir.length?`<ul class="cibles">${voir.map(z=>contre(u,i,z)).join('')}</ul>`:''}</div></section>`;};
+  page.innerHTML=`<h1>${net(p.nomScenario||'Ma partie')}</h1><p class="resume-partie"><img src="images/${h.img}" alt=""> <span><b>Tour ${p.tour}${p.tours>0?` sur ${p.tours}`:''}</b>, ${p.heure&&p.heure.id===h.id?h.nom.toLowerCase():`heure propre au scénario (${plus(bonus)} % pour un loyal)`}. ${p.or} or, ${nombre(p.villages,'village')}.<br><small>${net(p.nomCampagne)}. Lu dans « ${net(p.fichier)} », ${new Date(p.date).toLocaleString('fr-FR',{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}.</small></span></p>
+  ${choixSauvegarde()}
+  <p class="ligne"><button type="button" id="appliquer" class="${local?'':'principal'}">Utiliser ces unités et ces ennemis dans tout le carnet</button></p>
+  <h2 id="h-attaques">Les attaques de ce tour</h2><div id="attaques"></div>
+  <h2>Tes unités</h2><p>Celles qui touchent un ennemi d’abord, avec le résultat d’une attaque depuis leur case. Choisis une cible pour ouvrir le combat complet.</p>${lignes.map(carte).join('')||'<p>Aucune unité sur la carte.</p>'}
+  ${p.rappel.length?`<h2>Au rappel</h2>${grilleRaces(p.rappel.map(u=>connu(u)?tuile('evolution/'+lien(u.id),u.id,U[u.id].nom,`${u.xp}/${xpMax(u)} XP`):`<li>${nomU(u)}</li>`))}`:''}
+  <h2>Ennemis visibles</h2>${p.ennemis.length?`<div class="defile"><table><thead><tr><th scope="col">Ennemi</th><th scope="col">PV</th><th scope="col">Case</th><th scope="col">Terrain</th></tr></thead><tbody>${[...p.ennemis].sort((a,b)=>a.pv/pvMax(a)-b.pv/pvMax(b)).map(u=>`<tr><th scope="row"><span class="qui">${connu(u)?hex(u.id,'mini','bleu'):''}${nomU(u)}</span></th><td>${u.pv} sur ${pvMax(u)}</td><td>${u.x},${u.y}</td><td>${nomT(u)}</td></tr>`).join('')}</tbody></table></div>`:'<p>Aucun ennemi en vue.</p>'}
+  <p><small>Du plus blessé au plus solide. Les ennemis sous le voile ou le brouillard, ou invisibles, ne figurent pas ici. ${p.zones?'Ce scénario a des zones où l’heure est différente : vérifie le bonus dans le jeu. ':''}</small></p>`;
+  brancherSauvegarde();attaquesDuTour(p);
+  $$('[data-duel]').forEach(b=>b.onclick=()=>{const [i,j]=b.dataset.duel.split('-');versCombat(p.moi[i],p.ennemis[j]);});
+  $('#appliquer').onclick=()=>{
+    const avant=JSON.stringify(['armee','ennemis','campagne','scenario','source'].map(k=>[k,etat[k]])),c=W.campagnes[p.campagne];
+    etat.armee=[...p.moi,...p.rappel].filter(connu).map(u=>({id:u.id,xp:u.xp,...(u.xpMax?{xpMax:u.xpMax}:{}),...(u.pv<pvMax(u)?{pv:u.pv}:{}),traits:u.traits}));
+    etat.ennemis=[...new Set(p.ennemis.filter(connu).map(u=>u.id))];etat.campagne=c?p.campagne:'';etat.scenario=c&&c.scenarios.some(s=>s.id===p.scenario)?p.scenario:'';etat.source='liste';garder();
+    const a=document.createElement('div');a.className='annuler';a.innerHTML=`<span role="status">Mon armée : ${nombre(etat.armee.length,'unité')}.</span> <a class="bouton principal" href="#/armee">À qui donner l’XP ?</a> <button type="button">Annuler</button>`;
+    $$('.annuler').forEach(x=>x.remove());page.append(a);$('button',a).onclick=()=>{Object.assign(etat,Object.fromEntries(JSON.parse(avant)));garder();a.remove();};
+  };
+}
+
 /* ---------- lecture sans réseau ---------- */
 const servi=/^https?:$/.test(location.protocol)&&'serviceWorker' in navigator&&'caches' in window;
 if(servi) navigator.serviceWorker.register('sw.js').catch(()=>{});
@@ -591,8 +744,8 @@ function telephone(){
   <h2>Garder tout le carnet</h2><p>Les textes et les calculs sont gardés tout seuls. Pour avoir aussi toutes les images, télécharge-les une fois : environ ${mo} Mo, de préférence en Wi-Fi.</p>
   <p><button type="button" class="principal" id="tout">Tout télécharger</button></p><p id="avance" role="status"></p><progress id="jauge" max="${tous.length}" value="0" hidden aria-label="Téléchargement"></progress>
   <p><small>Si le téléphone manque de place, il peut effacer ces fichiers. Il suffit alors de recommencer avec du réseau.</small></p>`
-  :'<p>Ce carnet est ouvert depuis un dossier de ton ordinateur : il marche déjà sans internet. La version iPhone demande qu’il soit d’abord mis en ligne.</p>'}
-  <h2>Ce qui ne suit pas</h2><p>Ton armée, tes réglages et ta progression restent sur chaque appareil. L’iPhone démarre donc avec un carnet vide.</p>`;
+  :'<p>Ce carnet est ouvert depuis un dossier de ton ordinateur : il marche déjà sans internet. Sur l’iPhone, ouvre cette adresse dans Safari :</p><p><code>'+SITE+'</code></p>'}
+  <h2>Ce qui ne suit pas</h2><p>Ton armée, tes réglages et ta progression restent sur chaque appareil. L’iPhone démarre donc avec un carnet vide.</p><h2>Ta partie en cours</h2><p>Elle peut passer du PC à l’iPhone. Sur le PC, ouvre <a href="#/partie">Ma partie</a>, puis « Passer sur l’iPhone », et scanne le code.</p>`;
   if(!servi) return;
   const b=$('#tout'),dire=t=>{if(b.isConnected)$('#avance').textContent=t;},manque=async()=>{const c=await caches.open('carnet'),la=new Set((await c.keys()).map(r=>r.url));return tous.filter(f=>!la.has(adresse(f)));};
   const bilan=async()=>{const m=await manque();if(!b.isConnected)return;b.hidden=!m.length;dire(m.length?`${tous.length-m.length} fichiers gardés sur ${tous.length}.`:'Tout est gardé : le carnet complet s’ouvre sans réseau.');};
@@ -608,8 +761,8 @@ function telephone(){
 }
 
 /* ---------- navigation ---------- */
-const ROUTES={'':accueil,evolution,armee,combat,coach,apprendre,strategies,unites,calculs,glossaire,telephone,'a-propos':aPropos};
-const NAV=[['evolution','Évolutions'],['armee','Mon armée'],['combat','Combat'],['coach','Coach'],['apprendre','Apprendre'],['strategies','Stratégies'],['unites','Unités']];
+const ROUTES={'':accueil,partie,recevoir,evolution,armee,combat,coach,apprendre,strategies,unites,calculs,glossaire,telephone,'a-propos':aPropos};
+const NAV=[['partie','Ma partie'],['evolution','Évolutions'],['armee','Mon armée'],['combat','Combat'],['coach','Coach'],['apprendre','Apprendre'],['strategies','Stratégies'],['unites','Unités']];
 /* Téléphone : cinq rubriques en bas ; « Apprendre » réunit tout ce qui se lit, avec un sous-menu en haut. */
 const BARRE=[['combat','Combat','attaques/attacks-sword-human.png'],['evolution','Évolutions','icone/180.png'],['armee','Armée','terrains/castle.png'],['unites','Unités','bleu/'+encodeURIComponent(U['Elvish Fighter'].img)],['apprendre','Apprendre','heures/dawn.png']];
 const LIRE=[['apprendre','Leçons'],['strategies','Stratégies'],['coach','Coach'],['glossaire','Glossaire'],['calculs','Calculs']];

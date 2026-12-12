@@ -137,13 +137,24 @@ h4{font:700 1rem LatoJeu,sans-serif;margin:16px 0 6px}.branche li small{display:
 /* Menu toujours en vue, sur une seule ligne ; sur petit écran il défile avec la page */
 @media(min-width:921px){.bandeau{position:sticky;top:0;z-index:10;flex-wrap:nowrap}html{scroll-padding-top:80px}}
 @media(max-width:1120px){#theme span{display:none}#theme{padding:4px 6px}#theme img{width:44px;object-fit:cover}.bandeau{gap:4px 12px}}
-@media(min-width:921px) and (max-width:1000px){nav#nav a{padding:6px 8px}}
+@media(min-width:921px) and (max-width:1060px){nav#nav{flex-wrap:nowrap;gap:0}nav#nav a{padding:6px 7px;font-size:.95rem;white-space:nowrap}.marque{white-space:nowrap;font-size:1.2rem}}
 .sommaire{align-items:center;gap:6px 8px;margin:0 0 26px}.sommaire span{color:var(--doux);font-size:.92rem}.sommaire button{padding:5px 11px;font-size:.95rem}
 .annuler{position:sticky;bottom:12px;z-index:4;display:flex;flex-wrap:wrap;gap:10px;align-items:center;width:fit-content;margin-top:20px;padding:10px 16px;background:var(--feuille);border:2px solid var(--vert);border-radius:6px}
 input[type=checkbox]{width:20px;height:20px;vertical-align:-4px;accent-color:var(--vert)}label:has(>input[type=checkbox]){padding:6px 0;min-height:36px;cursor:pointer}
 footer nav{display:flex;flex-wrap:wrap;gap:4px 20px;margin-bottom:8px;font-size:1rem}footer nav a{padding:6px 0}
 .mots{width:100%;max-width:960px;table-layout:fixed}.mots th,.mots td{overflow-wrap:anywhere;vertical-align:top}.mots th:nth-child(-n+2),.mots td:nth-child(2){width:26%}
 .auteur{margin:0 0 6px}.auteur ul{font-size:.88rem}
+
+/* Ma partie */
+.pont{display:flex;flex-wrap:wrap;gap:24px;align-items:flex-start;margin:18px 0}.pont>div:last-child{flex:1 1 300px;max-width:520px}.pont h2{margin-top:0}.code-qr{flex:0 1 620px;min-width:min(100%,420px);background:#fff;line-height:0}.code-qr svg{width:100%;height:auto;display:block}
+.fichier{position:relative;cursor:pointer;color:var(--encre);font-size:1rem}.fichier input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}.fichier:has(:focus-visible){outline:3px solid var(--or);outline-offset:2px}
+.resume-partie{display:flex;gap:12px;align-items:center}.resume-partie img{height:44px;border-radius:3px}.traits{display:block}
+.soldat{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;padding:14px 0;border-bottom:1px solid var(--trait);max-width:820px}.soldat h3{margin:0}.soldat h3 small{font-family:LatoJeu,sans-serif;font-weight:400}.soldat p{margin:0 0 4px}.soldat .jauge{grid-template-columns:2em minmax(0,240px) 4em;margin:2px 0}
+.cibles{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-wrap:wrap;gap:8px;max-width:none}.cibles li{margin:0!important}.cible{display:flex;align-items:center;gap:8px;text-align:left;padding:5px 12px 5px 6px;min-height:50px;line-height:1.25}.cible strong,.cible small{display:block}.estime{font-size:.88rem;padding-left:10px;border-left:1px solid var(--trait);margin-left:auto}.estime b{display:inline-block;min-width:2.9em;margin-right:4px}.tue{color:var(--vert)}.meurt{color:var(--moi)}
+#attaques h3{margin:22px 0 8px}#attaques>.ligne{margin-top:18px}.attaques{list-style:none;padding:0;margin:12px 0;max-width:820px}.attaque{padding:12px 14px;margin:0 0 10px!important;background:var(--feuille);border-left:5px solid var(--trait)}.attaque.bon{border-color:var(--vert)}.attaque.moyen{border-color:var(--or)}.attaque.mauvais{border-color:var(--moi)}.attaque p{margin:6px 0}
+.qui-quoi{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}.qui-quoi small{font-weight:400}.qui-quoi em{margin-left:auto;font-style:normal;font-weight:700;font-size:.92rem}.rang-attaque{font-size:1.25rem;min-width:1.2em}
+.chances{display:flex;flex-wrap:wrap;gap:2px 20px}.chances b{font-size:1.1rem}.raisons{margin:6px 0 10px;padding-left:1.2em}.raisons li{margin:2px 0}.contre{color:var(--moi)}.attaque ol{margin:6px 0;padding-left:1.4em}.cible[aria-pressed=true]{outline:3px solid var(--or)}
+code{background:var(--feuille);padding:3px 7px;border-radius:3px;overflow-wrap:anywhere}
 
 /* ---------- Téléphone ---------- */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}a,button,summary,label,select{touch-action:manipulation}
@@ -176,6 +187,7 @@ progress{width:min(100%,420px);height:14px;accent-color:var(--vert)}
  .lien{min-height:0}[data-onglet]>h2:first-child,#temps>h2,[data-onglet]>.verdict{margin-top:0}.branches{gap:14px;margin:0 0 16px}.branche{padding-top:10px}.branche .hex{--t:60px}.branche .hex img{width:64px;height:64px}.branche header{margin-bottom:6px}.branche .avis{margin:6px 0;padding:10px 12px}
  /* Fiche : le portrait se range à droite du nom */
  .fiche{position:relative;display:block}.fiche>aside{position:absolute;top:0;right:0;width:112px}.fiche>aside img{max-height:130px;object-fit:contain;object-position:top}.fiche h1,.fiche h1+p{padding-right:122px}.fiche h1+p{min-height:76px}.fiche .bouton{margin:0 2px 8px 0;padding:8px 10px}.filtres{padding:4px 14px;margin-bottom:12px}
+ .cibles,.cibles li,.cible{width:100%}.soldat{gap:4px 10px}
  .sous-menu{display:flex;flex-wrap:nowrap;gap:4px;overflow-x:auto;padding:6px calc(12px + env(safe-area-inset-right)) 6px calc(12px + env(safe-area-inset-left));background:var(--feuille);border-bottom:1px solid var(--trait);scrollbar-width:none}.sous-menu a{flex:none;display:flex;align-items:center;min-height:44px;padding:0 8px;font-size:.96rem}
  /* Combat : le résultat en haut, les réglages sous le pouce, le tout sur un écran */
  main:has(.duel-tel){padding-top:12px}main:has(.duel-tel) h1{font-size:1.35rem;margin:0 0 8px}
