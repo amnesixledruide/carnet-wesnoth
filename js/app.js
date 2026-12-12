@@ -37,8 +37,8 @@ const simple=t=>t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'');
 const ORDRE=Object.keys(U).sort((a,b)=>W.races[U[a].race].nom.localeCompare(W.races[U[b].race].nom,'fr')||U[a].niveau-U[b].niveau||U[a].nom.localeCompare(U[b].nom,'fr'));
 const cherche=new Map(ORDRE.map(i=>[i,simple(`${U[i].nom} ${U[i].en} ${W.races[U[i].race].nom}`)]));
 const RACES=[...new Set(ORDRE.map(i=>U[i].race))].map(k=>{const l=ORDRE.filter(i=>U[i].race===k);return {cle:k,nom:maj(W.races[k].nom),n:l.length,modele:l.find(i=>U[i].niveau===1)||l[0]};});
-const liste=e=>e.closest('.champ').querySelector('.propositions');
-function fermer(e){const l=liste(e);l.hidden=true;l.innerHTML='';e.setAttribute('aria-expanded','false');e.removeAttribute('aria-activedescendant');}
+const liste=e=>{const c=e.closest('.champ');return c&&c.querySelector('.propositions');};
+function fermer(e){const l=liste(e);if(!l)return;l.hidden=true;l.innerHTML='';e.setAttribute('aria-expanded','false');e.removeAttribute('aria-activedescendant');}
 function activer(e,li,voir=true){const l=liste(e);$$('[aria-selected=true]',l).forEach(x=>x.setAttribute('aria-selected','false'));if(!li)return;li.setAttribute('aria-selected','true');e.setAttribute('aria-activedescendant',li.id);if(voir){const h=li.offsetTop,s=($('.race,.retour',l)||{offsetHeight:0}).offsetHeight;if(h<l.scrollTop+s)l.scrollTop=h-s;else if(h+li.offsetHeight>l.scrollTop+l.clientHeight)l.scrollTop=h+li.offsetHeight-l.clientHeight;}}
 function proposer(e,tout,choix){
   const l=liste(e),q=tout?[]:simple(e.value).split(/\s+/).filter(Boolean),origine=e.origine||e,deja=trouver(origine.value),camp=e.dataset.unite;let race='',n=0;
@@ -65,11 +65,23 @@ const estChamp=e=>e.target.matches&&e.target.matches('input[data-unite]');
 /* Au doigt, toucher le champ ouvre la liste en plein écran : le clavier ne sort que si on touche la recherche. */
 const choisir=$('#choisir'),tactile=matchMedia('(hover:none) and (pointer:coarse)');
 function ouvrirChoix(e){
-  const nom=e.closest('label').firstChild.textContent;
+  const nom=e.dataset.titre||e.closest('label').firstChild.textContent;
   choisir.innerHTML=`<div class="tete-choix"><h2 id="titre-choisir" tabindex="-1" autofocus>${nom}</h2><button type="button">Fermer</button></div><div class="champ"><label>Rechercher par nom<input type="search" data-unite="${e.dataset.unite}" role="combobox" aria-expanded="true" aria-autocomplete="list" aria-controls="choix-panneau" autocomplete="off" autocorrect="off" enterkeyhint="search"></label><ul class="propositions" id="choix-panneau" role="listbox" aria-label="${nom}"></ul></div>`;
   const i=$('input',choisir);i.origine=e;$('button',choisir).onclick=()=>choisir.close();choisir.showModal();proposer(i,true);
 }
 page.addEventListener('click',e=>{const l=tactile.matches&&e.target.closest('.champ:not(.terrain) label');if(l){e.preventDefault();e.stopImmediatePropagation();ouvrirChoix($('input',l));}});
+/* Sur téléphone, les réglages s'ouvrent dans une feuille en bas de l'écran, sous le pouce. */
+const feuille=$('#feuille');
+feuille.onclick=e=>{if(e.target===feuille||e.target.closest('[data-fermer]'))feuille.close();};
+function ouvrirFeuille(titre,corps){feuille.innerHTML=`<div class="tete-choix"><h2 id="titre-feuille" tabindex="-1" autofocus>${titre}</h2><button type="button" data-fermer>Fermer</button></div>${corps}`;feuille.showModal();}
+page.addEventListener('click',e=>{
+  const b=e.target.closest('[data-choisir]');if(b){ouvrirChoix($(`#duel [name=${b.dataset.choisir}]`));return;}
+  const c=petit.matches&&e.target.closest('.terrain>button')&&e.target.closest('.terrain');if(!c)return;
+  e.stopImmediatePropagation();const v=$('input',c).value;
+  ouvrirFeuille($('.etiquette',c).textContent,`<ul class="terrains">${$$('[data-terrain]',c).map(o=>`<li><button type="button" data-k="${o.dataset.terrain}" aria-pressed="${o.dataset.terrain===v}">${o.innerHTML}</button></li>`).join('')}</ul>`);
+  $$('[data-k]',feuille).forEach(x=>x.onclick=()=>{feuille.close();choisirTerrain(c,x.dataset.k);});
+  const s=$('[aria-pressed=true]',feuille);if(s)s.scrollIntoView({block:'center'});
+});
 for(const zone of [page,choisir]){
 zone.addEventListener('click',e=>{if(estChamp(e)&&liste(e.target).hidden){e.target.select();proposer(e.target,true);}});
 zone.addEventListener('input',e=>{if(!estChamp(e))return;const i=trouver(e.target.value);e.target.style.backgroundImage=i?`url('${image(i,e.target.dataset.unite)}')`:'';proposer(e.target,!e.target.value);});
@@ -85,10 +97,10 @@ const options=(o,v)=>Object.entries(o).map(([k,n])=>`<option value="${k}" ${k===
 const terrains=Object.fromEntries(Object.entries(W.terrains).map(([k,t])=>[k,t.nom]));
 /* Choix d'un terrain avec images. attr : attributs du champ caché ; u : unité dont on montre la défense. */
 let numTerrain=0;
-const champTerrain=(label,attr,val,u)=>{const n='terrain-'+numTerrain++,im=k=>`<img src="images/${W.terrains[k].img}" alt="" width="36" height="36">`,def=k=>u?(u.dep[k]>=99?'inaccessible':u.def[k]+' % de défense'):'';
+const champTerrain=(label,attr,val,u,court)=>{const n='terrain-'+numTerrain++,im=k=>`<img src="images/${W.terrains[k].img}" alt="" width="36" height="36">`,def=k=>u?(u.dep[k]>=99?'inaccessible':u.def[k]+' % de défense'):'';
   const l=Object.keys(terrains).filter(k=>!u||k===val||u.dep[k]<99);
-  return `<div class="champ terrain"><span class="etiquette" id="${n}-e">${label}</span><input type="hidden" ${attr} value="${val}"><button type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="${n}-e ${n}-b" id="${n}-b">${im(val)}${terrains[val]}</button><ul class="propositions" role="listbox" tabindex="-1" aria-labelledby="${n}-e" hidden>${l.map(k=>`<li role="option" id="${n}-${k}" data-terrain="${k}" aria-selected="${k===val}">${im(k)}<span><strong>${terrains[k]}</strong>${u?`<small>${def(k)}</small>`:''}</span></li>`).join('')}</ul></div>`;};
-const viser=s=>{const e=$(s);if(e&&!(tactile.matches&&e.matches('[data-unite]')))(e.type==='hidden'?$('button',e.parentNode):e).focus({preventScroll:true});};
+  return `<div class="champ terrain"><span class="etiquette" id="${n}-e">${label}</span><input type="hidden" ${attr} value="${val}"><button type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="${n}-e ${n}-b" id="${n}-b">${im(val)}${court?`<span>${terrains[val]}<small>Défense ${u.def[val]} %</small></span>`:terrains[val]}</button><ul class="propositions" role="listbox" tabindex="-1" aria-labelledby="${n}-e" hidden>${l.map(k=>`<li role="option" id="${n}-${k}" data-terrain="${k}" aria-selected="${k===val}">${im(k)}<span><strong>${terrains[k]}</strong>${u?`<small>${def(k)}</small>`:''}</span></li>`).join('')}</ul></div>`;};
+const viser=s=>{const e=$(s);if(e&&!(tactile.matches&&e.matches('label [data-unite]')))(e.type==='hidden'?$('button',e.parentNode):e).focus({preventScroll:true});};
 function ouvrirTerrain(c,oui){const l=$('.propositions',c),b=$('button',c);l.hidden=!oui;b.setAttribute('aria-expanded',oui);if(oui){const v=$('input',c).value;$$('[role=option]',l).forEach(o=>o.setAttribute('aria-selected',o.dataset.terrain===v));l.focus({preventScroll:true});marquer(l,$('[aria-selected=true]',l));}}
 function marquer(l,o){if(!o)return;$$('[aria-selected=true]',l).forEach(x=>x.setAttribute('aria-selected','false'));o.setAttribute('aria-selected','true');l.setAttribute('aria-activedescendant',o.id);if(o.offsetTop<l.scrollTop)l.scrollTop=o.offsetTop;else if(o.offsetTop+o.offsetHeight>l.scrollTop+l.clientHeight)l.scrollTop=o.offsetTop+o.offsetHeight-l.clientHeight;}
 function choisirTerrain(c,k){const i=$('input',c);ouvrirTerrain(c,false);$('button',c).focus({preventScroll:true});if(i.value!==k){i.value=k;i.dispatchEvent(new Event('change',{bubbles:true}));}}
@@ -332,23 +344,43 @@ function combat(a,d){
   const h=W.heures.find(x=>x.id===duel.h),A=C.creer(U[duel.a],{terrain:duel.ta,pv:+duel.pa||undefined,commandement:duel.cmd?25:0}),D=C.creer(U[duel.d],{terrain:duel.td,pv:+duel.pd||undefined,ralenti:duel.len}),o={bonusHeure:h.bonus,dos:duel.dos};
   const l=A.attaques.map(w=>C.combat(A,D,{...o,arme:w})).sort((x,y)=>C.interet(y)-C.interet(x)),r=l[0];
   const camp=(c,t,id,u,te,pv)=>`<section class="camp ${c==='d'?'eux':''}"><div class="tete">${hex(id,'',c==='d'?'bleu':'rouge')}<div><h2>${t}</h2><small>${u.nom}, ${W.alignements[u.align]}</small></div></div><div class="ligne">${champ(c,'Unité',id,c==='d'?'bleu':'rouge')}${champTerrain('Terrain',`name="t${c}"`,te,{def:u.def,dep:U[id].dep})}<label>PV<input type="number" name="p${c}" min="1" max="${u.pvMax}" value="${pv}" placeholder="${u.pvMax}"></label></div><small>Défense ici : ${u.def[te]} %</small></section>`;
+  /* Téléphone : deux fiches face à face, chaque valeur est un bouton. */
+  const fiche=(c,t,id,u,te,pv)=>`<section class="camp ${c==='d'?'eux':''}"><input type="hidden" name="${c}" data-unite="${c==='d'?'bleu':'rouge'}" data-titre="${t}" value="${etiquette(id)}"><button type="button" class="qui-combat" data-choisir="${c}" aria-label="${t} : ${u.nom}. Changer">${hex(id,'',c==='d'?'bleu':'rouge')}<strong>${u.nom}</strong></button>${champTerrain(t+' : terrain',`name="t${c}"`,te,{def:u.def,dep:U[id].dep},true)}<button type="button" class="pv" data-pv="${c}"><span>PV</span><b>${pv||u.pvMax}</b> sur ${u.pvMax}</button></section>`;
   let avis='Cette unité n’a aucune attaque.';
   if(r){const v=C.interet(r);avis=v>.25?'Attaque : l’échange t’est nettement favorable.':v>.05?'Attaque plutôt favorable.':v>-.05?'Échange équilibré : attaque seulement si un autre allié peut conclure.':'Évite : tu risques d’y perdre plus que l’ennemi.';}
   const lim=r?C.limites(A,D,r.arme,r.riposte):[];
-  page.innerHTML=`<h1>Est-ce que j’attaque ?</h1>${champCampagne()}<p><small>En ouvrant la liste des unités, tu trouves d’abord ton armée${adversaires().length?' et les adversaires du scénario':', et les adversaires de ton scénario si tu l’as choisi ci-dessus'}.</small></p><form id="duel"><div class="duel">${camp('a','Ton unité',duel.a,A,duel.ta,duel.pa)}${camp('d','L’ennemi',duel.d,D,duel.td,duel.pd)}</div>
+  const tel=petit.matches,aide=`${champCampagne()}<p><small>En ouvrant la liste des unités, tu trouves d’abord ton armée${adversaires().length?' et les adversaires du scénario':', et les adversaires de ton scénario si tu l’as choisi ci-dessus'}.</small></p>`,barreHeures=tel
+   ?`<fieldset class="heures"><legend>Heure : <b>${h.nom}</b></legend>${W.heures.map(x=>`<label><input type="radio" name="h" value="${x.id}" aria-label="${x.nom}" ${x.id===duel.h?'checked':''}><img src="images/${x.img}" alt=""></label>`).join('')}</fieldset>`:'';
+  const perte=(x,toi)=>{const v=virgule(Math.abs(x),1);return x<-.05?`${toi?"gagnes ":"gagne "}≈ ${v} PV`:`${toi?"":"perd "}≈ ${v} PV`;};
+  const option=(n,t)=>`<label><input type="checkbox" name="${n}" ${duel[n]?'checked':''}><span>${t}</span></label>`;
+  page.innerHTML=`<h1>Est-ce que j’attaque ?</h1>${tel?`<div class="verdict resultat" aria-live="polite"><p><strong>${avis}</strong></p>${r?`<p class="chiffres"><span><b class="tue">${pc(r.tue)}</b> de le tuer</span><span><b class="meurt">${pc(r.mort)}</b> de mourir</span></p><p class="arme"><b>${maj(r.arme.nom)}</b> : il ${perte((+duel.pd||D.pvMax)-r.pvMoyenDefenseur)}, toi ${perte((+duel.pa||A.pvMax)-r.pvMoyenAttaquant,1)}.</p>`:''}</div>
+  <form id="duel" class="duel-tel"><div class="duel">${fiche('a','Ton unité',duel.a,A,duel.ta,duel.pa)}${fiche('d','L’ennemi',duel.d,D,duel.td,duel.pd)}</div>${barreHeures}<div class="options">${option('cmd','Chef à côté')}${option('dos','Allié derrière')}${option('len','Ralenti')}</div></form>
+  `:`${aide}<form id="duel"><div class="duel">${camp('a','Ton unité',duel.a,A,duel.ta,duel.pa)}${camp('d','L’ennemi',duel.d,D,duel.td,duel.pd)}</div>
   <fieldset class="heures"><legend>Heure</legend>${W.heures.map(x=>`<label><input type="radio" name="h" value="${x.id}" ${x.id===duel.h?'checked':''}><img src="images/${x.img}" alt="">${x.nom}</label>`).join('')}</fieldset>
   <div class="ligne"><label><input type="checkbox" name="cmd" ${duel.cmd?'checked':''}> Un chef à côté (+25 %)</label><label><input type="checkbox" name="dos" ${duel.dos?'checked':''}> Un allié derrière l’ennemi</label><label><input type="checkbox" name="len" ${duel.len?'checked':''}> Ennemi déjà ralenti</label></div></form>
   <div class="verdict ancre" aria-live="polite"><p><strong>${avis}</strong></p>${r?`<p>Meilleure arme : ${r.arme.nom}. Tu tues dans ${pc(r.tue)} des cas et tu meurs dans ${pc(r.mort)}.</p>`:''}</div>
-  ${r?`${jauge('Tuer l’ennemi',r.tue*100,'moi',pc(r.tue))}${jauge('Mourir',r.mort*100,'eux',pc(r.mort))}
-  <p style="margin-top:16px">En moyenne, il te reste ${r.pvMoyenAttaquant.toFixed(1).replace('.',',')} PV sur ${A.pvMax}, et ${r.pvMoyenDefenseur.toFixed(1).replace('.',',')} sur ${D.pvMax} à l’ennemi. ${r.premier==='defenseur'?'Grâce à l’initiative, l’ennemi frappe en premier.':''}</p>
+`}${r?`${tel?'':jauge('Tuer l’ennemi',r.tue*100,'moi',pc(r.tue))+jauge('Mourir',r.mort*100,'eux',pc(r.mort))}
+  ${tel?(r.premier==='defenseur'?'<p>Grâce à l’initiative, l’ennemi frappe en premier.</p>':''):`<p style="margin-top:16px">En moyenne, il te reste ${r.pvMoyenAttaquant.toFixed(1).replace('.',',')} PV sur ${A.pvMax}, et ${r.pvMoyenDefenseur.toFixed(1).replace('.',',')} sur ${D.pvMax} à l’ennemi. ${r.premier==='defenseur'?'Grâce à l’initiative, l’ennemi frappe en premier.':''}</p>`}
   <h2>Toutes tes armes</h2><div class="defile"><table><thead><tr><th scope="col">Arme</th><th scope="col">Tes coups</th><th scope="col">Sa riposte</th><th scope="col">Tuer</th><th scope="col">Mourir</th></tr></thead><tbody>${l.map(x=>`<tr><th scope="row">${maj(x.arme.nom)}<small>${[portee(x.arme.portee),W.types[x.arme.type],sp(x.arme)].filter(Boolean).join(', ')}</small></th><td>${x.nombre} × ${x.degats} à ${pc(x.chance)}</td><td>${x.riposte?`${x.nombreRiposte} × ${x.degatsRiposte} à ${pc(x.chanceRiposte)}`:'aucune'}</td><td>${pc(x.tue)}</td><td>${pc(x.mort)}</td></tr>`).join('')}</tbody></table></div>
-  <div id="detail"></div>
-  ${lim.map(t=>`<p class="note">${t}</p>`).join('')}<p><small>Probabilités exactes, sans les traits. Le choix de l’arme de riposte est une approximation de celui du jeu. Le conseil ne voit pas la suite du tour : regarde aussi où ton unité se retrouve.</small></p>`:''}`;
+  ${tel?`<details class="reglages" id="plier" ${duel.plie===false?'open':''}><summary>Voir le détail des coups</summary><div id="detail"></div></details>`:'<div id="detail"></div>'}
+  ${lim.map(t=>`<p class="note">${t}</p>`).join('')}<p><small>Probabilités exactes, sans les traits. Le choix de l’arme de riposte est une approximation de celui du jeu. Le conseil ne voit pas la suite du tour : regarde aussi où ton unité se retrouve.</small></p>`:''}${tel?`<h2>Ma campagne</h2>${aide}`:''}`;
   if(r) detailCoups(A,D,l,o);
+  if($('#plier'))$('#plier').ontoggle=e=>{duel.plie=!e.target.open;garder();};
+  $$('[data-pv]').forEach(b=>b.onclick=()=>reglerPv(b.dataset.pv,b.dataset.pv==='a'?A:D));
   const f=$('#duel'); f.onsubmit=e=>e.preventDefault();
   f.onchange=e=>{const n=e.target.name,v=e.target;if(n==='a'||n==='d'){const i=trouver(v.value);if(!i){v.setCustomValidity('Choisis une unité dans la liste.');v.reportValidity();v.oninput=()=>v.setCustomValidity('');return;}const m=n==='a'&&v.dataset.membre!==''&&etat.armee[v.dataset.membre];duel[n]=i;duel['p'+n]=m&&m.pv||'';duel.arme=null;}
    else if(v.type==='checkbox') duel[n]=v.checked; else duel[n]=v.value;
    history.replaceState(history.state,'',`#/combat/${lien(duel.a)}/${lien(duel.d)}`);combat();const s=v.type==='radio'?`[name=h][value=${v.value}]`:`[name=${n}]`;viser(s);};
+}
+/* PV sans clavier : curseur et gros boutons ; le verdict se recalcule pendant le réglage. */
+function reglerPv(c,u){
+  const max=u.pvMax,lire=()=>+duel['p'+c]||max;
+  ouvrirFeuille(`PV : ${u.nom}`,`<div class="regle"><button type="button" data-pas="-1" aria-label="Un PV de moins">−</button><output><b></b> sur ${max}</output><button type="button" data-pas="1" aria-label="Un PV de plus">+</button></div><input type="range" min="1" max="${max}" aria-label="PV"><div class="regle"><button type="button" data-part="4">Un quart</button><button type="button" data-part="2">Moitié</button><button type="button" data-part="1">Tous ses PV</button></div>`);
+  const i=$('input',feuille),montrer=()=>{i.value=lire();$('output b',feuille).textContent=lire();};
+  const mettre=v=>{v=Math.max(1,Math.min(max,Math.round(v)));if(v!==lire()){duel['p'+c]=v===max?'':v;const y=scrollY;combat();scrollTo(0,y);}montrer();};
+  $$('[data-pas]',feuille).forEach(b=>b.onclick=()=>mettre(lire()+ +b.dataset.pas));$$('[data-part]',feuille).forEach(b=>b.onclick=()=>mettre(max/b.dataset.part));i.oninput=()=>mettre(+i.value);
+  feuille.onclose=()=>{feuille.onclose=null;const b=$(`[data-pv=${c}]`);if(b)b.focus({preventScroll:true});};
+  scrollTo(0,0);montrer();
 }
 function unites(id,q){
   if(U[id]) return fiche(id);
@@ -526,16 +558,15 @@ function telephone(){
 /* ---------- navigation ---------- */
 const ROUTES={'':accueil,evolution,armee,combat,coach,apprendre,strategies,unites,calculs,glossaire,telephone,'a-propos':aPropos};
 const NAV=[['evolution','Évolutions'],['armee','Mon armée'],['combat','Combat'],['coach','Coach'],['apprendre','Apprendre'],['strategies','Stratégies'],['unites','Unités']];
-/* Téléphone : barre du bas (quatre rubriques et « Plus »). */
-const BARRE=[['evolution','Évolutions','icone/180.png'],['combat','Combat','attaques/attacks-sword-human.png'],['apprendre','Apprendre','heures/dawn.png'],['strategies','Stratégies','terrains/castle.png']];
-const PLUS=[['armee','Mon armée'],['coach','Coach'],['unites','Unités'],['calculs','Calculs'],['glossaire','Glossaire'],['telephone','Lire sans réseau'],['a-propos','À propos']];
-const plusMenu=$('#plus');
+/* Téléphone : cinq rubriques en bas ; « Apprendre » réunit tout ce qui se lit, avec un sous-menu en haut. */
+const BARRE=[['combat','Combat','attaques/attacks-sword-human.png'],['evolution','Évolutions','icone/180.png'],['armee','Armée','terrains/castle.png'],['unites','Unités','bleu/'+encodeURIComponent(U['Elvish Fighter'].img)],['apprendre','Apprendre','heures/dawn.png']];
+const LIRE=[['apprendre','Leçons'],['strategies','Stratégies'],['coach','Coach'],['glossaire','Glossaire'],['calculs','Calculs']];
 function barre(r){
-  const ici=PLUS.some(([k])=>k===r);
-  $('#barre').innerHTML=BARRE.map(([k,n,i])=>`<a href="#/${k}" ${k===r?'aria-current="page"':''}><img src="images/${i}" alt="">${n}</a>`).join('')+`<button type="button" aria-haspopup="dialog" ${ici?'aria-current="true"':''}><i aria-hidden="true"></i>Plus</button>`;
-  $('#barre button').onclick=()=>{plusMenu.innerHTML=`<h2 id="titre-plus">Plus</h2><ul>${PLUS.map(([k,n])=>`<li><a href="#/${k}" ${k===r?'aria-current="page"':''}>${n}</a></li>`).join('')}</ul><button type="button">Fermer</button>`;plusMenu.showModal();};
+  const lire=LIRE.some(([k])=>k===r),s=$('#sous-menu');
+  $('#barre').innerHTML=BARRE.map(([k,n,i])=>`<a href="#/${k}" ${k===r?'aria-current="page"':lire&&k==='apprendre'?'aria-current="true"':''}><img src="images/${i}" alt="">${n}</a>`).join('');
+  s.hidden=!lire;s.innerHTML=lire?LIRE.map(([k,n])=>`<a href="#/${k}" ${k===r?'aria-current="page"':''}>${n}</a>`).join(''):'';
+  const ici=$('[aria-current]',s);if(ici)s.scrollLeft=ici.offsetLeft-(s.clientWidth-ici.offsetWidth)/2;
 }
-plusMenu.onclick=e=>{if(e.target===plusMenu||e.target.closest('a,button')) plusMenu.close();};
 /* Sur petit écran, un tableau trop large devient une pile de fiches : chaque valeur porte le nom de sa colonne. */
 const petit=matchMedia('(max-width:700px),(max-width:1000px) and (max-height:480px)');
 function empiler(){
@@ -547,7 +578,7 @@ function empiler(){
   });
 }
 new MutationObserver(empiler).observe(page,{childList:true,subtree:true});
-addEventListener('resize',empiler);document.fonts.ready.then(empiler);
+addEventListener('resize',empiler);petit.addEventListener('change',()=>{if(/^#\/combat/.test(location.hash))aller(scrollY);});document.fonts.ready.then(empiler);
 /* Chaque étape de l'historique garde sa position : le retour arrière te remet où tu étais. */
 let premier=true,cle=null;history.scrollRestoration='manual';
 const places=(()=>{try{return JSON.parse(sessionStorage.getItem('places')||'{}');}catch(e){return {};}})();
@@ -558,7 +589,7 @@ function aller(garde){
   cle=null;if(!connu) history.replaceState({...history.state,cle:Date.now().toString(36)+Math.random().toString(36).slice(2,6)},'');
   const [chemin,req]=location.hash.replace(/^#\/?/,'').split('?'),[r,...a]=chemin.split('/').map(x=>{try{return decodeURIComponent(x);}catch(e){return x;}});
   $('#nav').innerHTML=NAV.map(([k,n])=>`<a href="#/${k}" ${k===r?'aria-current="page"':''}>${n}</a>`).join('');
-  barre(r);if(plusMenu.open) plusMenu.close();if(choisir.open) choisir.close();
+  barre(r);if(feuille.open) feuille.close();if(choisir.open) choisir.close();
   if(r==='unites') unites(a[0],new URLSearchParams(req||'').get('q'));
   else if(ROUTES[r]) ROUTES[r](...a);
   else page.innerHTML='<h1>Page introuvable</h1><p>Cette adresse ne mène nulle part. <a href="#/">Revenir à l’accueil</a>.</p>';
