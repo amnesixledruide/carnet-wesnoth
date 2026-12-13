@@ -11,8 +11,8 @@ function cout(u,code){
   const l=t.slice(1).map(x=>U[u.id].dep[x]===undefined?99:U[u.id].dep[x]);
   return t[0]==='-'?Math.max(...l):Math.min(...l);
 }
-/* Cases où l'unité peut finir : Map « x,y » → mouvement restant. Seules les cases découvertes comptent. */
-function portee(p,u,mouvement){
+/* Cases où l'unité peut finir : Map « x,y » → mouvement restant. « parents », facultatif, reçoit la case précédente de chaque chemin. Seules les cases découvertes comptent. */
+function portee(p,u,mouvement,parents){
   const eux=p.ennemis.includes(u),amis=eux?p.ennemis:[...p.moi,...p.allies],contre=eux?[...p.moi,...p.allies]:p.ennemis;
   const bloque=new Set(contre.map(e=>k(e.x,e.y))),occupe=new Set(amis.filter(a=>a!==u).map(a=>k(a.x,a.y))),zone=new Set();
   if(!peut(u,'skirmisher'))for(const e of contre)if(!U[e.id]||U[e.id].niveau>0)voisines(e.x,e.y).forEach(([x,y])=>zone.add(k(x,y)));
@@ -22,7 +22,7 @@ function portee(p,u,mouvement){
     for(const [a,b] of voisines(x,y)){
       const c=(p.carte[b]||[])[a],q=k(a,b);if(!c||bloque.has(q)||a<1||b<1||a>=p.carte[0].length-1||b>=p.carte.length-1)continue;
       const prix=cout(u,c)*(u.ralenti?2:1);if(prix>m)continue;
-      const r=zone.has(q)?0:m-prix;if(r>(reste.has(q)?reste.get(q):-1)){reste.set(q,r);file.push([a,b,r]);}
+      const r=zone.has(q)?0:m-prix;if(r>(reste.has(q)?reste.get(q):-1)){reste.set(q,r);file.push([a,b,r]);if(parents)parents.set(q,k(x,y));}
     }
   }
   occupe.forEach(q=>reste.delete(q));return reste;

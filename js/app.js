@@ -610,17 +610,18 @@ const surIcone=()=>matchMedia('(display-mode: standalone)').matches||!!navigator
 async function montrerCode(){
   const z=$('#pont');if(z.innerHTML){z.innerHTML='';$('#passer').setAttribute('aria-expanded','false');return;}
   $('#passer').setAttribute('aria-expanded','true');z.innerHTML='<p>Préparation du code…</p>';
-  let q=null;try{q=await Passage.code(etat.partie,SITE);}catch(e){}
+  let q=null;try{q=Passage.code(etat.partie,SITE);}catch(e){}
   if(!z.isConnected)return;
   if(!q){z.innerHTML='<p class="note">Cette partie est trop grosse pour un QR code, même allégée.</p>';return;}
   z.innerHTML=`<div class="pont"><div class="code-qr">${QR.svg(q,'QR code de ta partie')}</div><div><h2>Passer la partie sur l’iPhone</h2><ol class="plan"><li>Ouvre l’appareil photo de l’iPhone et vise le code en entier.</li><li>Touche le lien qui apparaît : la partie s’ouvre dans Safari.</li><li>Tu utilises l’icône du carnet ? Dans Safari, touche « Copier pour l’icône du carnet ». Ouvre ensuite l’icône, va dans Ma partie et touche « Coller ma partie ».</li></ol>
   ${['','<p class="note">Partie allégée pour que le code reste lisible : les noms de tes unités et le rappel ne passent pas.</p>','<p class="note">Partie très allégée : sans la carte, le classement des attaques ne sera pas disponible sur l’iPhone.</p>'][q.niveau]}
-  <p><small>La partie est écrite dans le code lui-même, elle n’est pas envoyée au site. Qui scanne ce code voit ta partie, et rien d’autre. Si le code est dur à lire, agrandis la page ou augmente la luminosité de l’écran.</small></p></div></div>`;
+  <p><small>La partie est écrite dans le code lui-même, elle n’est pas envoyée au site. Qui scanne ce code voit ta partie, et rien d’autre. </small></p><p><b>L’iPhone ne reconnaît pas le code ?</b> Copie le lien et envoie-le-toi, par exemple par message ou par e-mail. Il contient ta partie, comme le code.</p><p class="ligne"><button type="button" id="copier-lien">Copier le lien</button><span id="lien-copie" role="status"></span></p></div></div>`;
+  $('#copier-lien').onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(SITE+'#/recevoir/'+q.chiffres);}catch(e){ok=false;}$('#lien-copie').textContent=ok?'Lien copié.':'Copie refusée par le navigateur.';};
   z.scrollIntoView({block:'nearest'});
 }
 /* Arrivée par le lien du QR code. Le code quitte aussitôt la barre d'adresse. */
 async function ouvrirCode(chiffres){
-  try{etat.partie=await Passage.deballer(chiffres);toutVoir=false;garder();location.hash==='#/partie'?aller(0):location.replace('#/partie');$('#message').innerHTML='<p class="note recu">Partie reçue.</p>';return true;}
+  try{etat.partie=Passage.deballer(chiffres);toutVoir=false;garder();location.hash==='#/partie'?aller(0):location.replace('#/partie');$('#message').innerHTML='<p class="note recu">Partie reçue.</p>';return true;}
   catch(e){const m=$('#message');if(m)m.innerHTML=`<p class="note">${net(e.message)}</p>`;return false;}
 }
 function recevoir(c){history.replaceState(history.state,'','#/partie');partie();ouvrirCode(c||'');}
@@ -635,8 +636,7 @@ function brancherSauvegarde(){
   if($('#passer'))$('#passer').onclick=montrerCode;
   if($('#coller'))$('#coller').onclick=coller;
   const c=$('#copier');
-  // le texte est prêt avant le toucher : Safari refuse une copie trop tardive
-  if(c)Passage.emballer(etat.partie).then(t=>{c.disabled=false;c.onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(t);}catch(e){ok=false;}$('#message').innerHTML=`<p class="note">${ok?'Copié. Ouvre le carnet avec son icône, va dans Ma partie, puis touche « Coller ma partie ».':'La copie a été refusée par le navigateur. Tu peux continuer ici, dans Safari.'}</p>`;};}).catch(()=>{});
+  if(c){const t=Passage.emballer(etat.partie);c.disabled=false;c.onclick=async()=>{let ok=true;try{await navigator.clipboard.writeText(t);}catch(e){ok=false;}$('#message').innerHTML=`<p class="note">${ok?'Copié. Ouvre le carnet avec son icône, va dans Ma partie, puis touche « Coller ma partie ».':'La copie a été refusée par le navigateur. Tu peux continuer ici, dans Safari.'}</p>`;};}
   $('#fichier').onchange=async e=>{const f=e.target.files[0];if(f)importer(new Uint8Array(await f.arrayBuffer()),f.name.replace(/\.gz$/,''),f.lastModified);};
 }
 const HEURE_PROCHE=h=>h?(W.heures.find(x=>x.id===h.id)||W.heures.find(x=>x.bonus===h.bonus)||W.heures[0]):W.heures[0];
